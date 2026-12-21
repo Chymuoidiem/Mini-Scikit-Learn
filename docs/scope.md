@@ -30,7 +30,7 @@ Lệnh `python -m minisk` đọc sáu mẫu, học trên 4 mẫu đầu, dự đ
 và in số mẫu, hai giá trị dự đoán gần `[9, 11]` cùng MSE nhỏ hơn 1e-10.
 Lệnh kết thúc với mã 0. `ruff check .`, `mypy --strict src` và `pytest` đều đạt.
 
-Các phần chưa nêu trong cột "Chạy ở mốc 1" không thuộc phạm vi chấm mốc 1.
+Cột "Chạy ở mốc 1" mô tả các chức năng cần triển khai. Hồ sơ và tệp nộp Mốc 1 vẫn theo yêu cầu của đề bài.
 
 ## Chọn Naive Bayes thay decision tree
 
