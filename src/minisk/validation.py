@@ -10,9 +10,11 @@ def _to_float_array(values: ArrayLike, name: str) -> Array:
     raw = np.asarray(values)
     if raw.dtype.kind == "b":
         raise ValueError(f"{name} phải chứa dữ liệu số, không nhận kiểu bool")
+    if raw.dtype.kind == "c":
+        raise ValueError(f"{name} phải chứa số thực, không nhận số phức")
     try:
         arr: Array = np.asarray(raw, dtype=np.float64)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"Không thể chuyển {name} sang mảng float64") from exc
     return arr
 
