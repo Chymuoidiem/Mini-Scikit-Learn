@@ -41,11 +41,20 @@ def test_check_x_y_converts_lists_to_float64() -> None:
         [[1.0, np.inf], [2.0, 3.0]],
         [[1.0, -np.inf], [2.0, 3.0]],
         [[True, False], [False, True]],
+        np.array([[complex(1, float("nan"))]]),
+        [[10**400]],
     ],
 )
 def test_check_x_rejects_invalid_array(bad_x: ArrayLike) -> None:
     with pytest.raises(ValueError):
         check_X(bad_x)
+
+
+def test_check_x_y_rejects_complex_arrays() -> None:
+    with pytest.raises(ValueError, match="số phức"):
+        check_X_y(np.array([[complex(1, float("nan"))]]), np.array([1.0]))
+    with pytest.raises(ValueError, match="số phức"):
+        check_X_y(np.array([[1.0, 2.0]]), np.array([complex(1, float("inf"))]))
 
 
 def test_check_x_y_rejects_column_vector_y(regression_data: tuple[Array, Array]) -> None:
