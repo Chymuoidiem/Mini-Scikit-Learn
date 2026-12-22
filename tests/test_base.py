@@ -21,6 +21,10 @@ class FakeRegressor(Regressor):
             raise RuntimeError("Cần gọi fit() trước khi dự đoán.")
         return np.zeros(X.shape[0], dtype=np.float64)
 
+    def _validate_param(self, key: str, value: object) -> None:
+        if key == "fit_intercept" and not isinstance(value, bool):
+            raise ValueError("fit_intercept phải có kiểu bool")
+
 
 class FakeTransformer(Transformer):
     """Bộ biến đổi giả trả về bản sao của ma trận đầu vào."""
@@ -149,3 +153,18 @@ def test_score_mse_uses_model_predictions() -> None:
     model = FakeRegressor().fit(X, y)
 
     assert model.score_mse(X, y) == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("invalid_value", ["abc", 1])
+def test_set_params_rejects_invalid_fit_intercept(
+    regression_data: tuple[Array, Array],
+    invalid_value: object,
+) -> None:
+    X, y = regression_data
+    model = FakeRegressor(fit_intercept=True).fit(X, y)
+
+    with pytest.raises(ValueError, match="fit_intercept"):
+        model.set_params(fit_intercept=invalid_value)
+
+    assert model.get_params()["fit_intercept"] is True
+    assert model.predict(X).shape == y.shape

@@ -22,11 +22,18 @@ class Estimator(ABC):
         """Trả về bản sao cấu hình hiện tại của mô hình."""
         return self._params.copy()
 
+    def _validate_param(self, key: str, value: object) -> None:
+        """Cho phép lớp con kiểm tra giá trị trước khi cập nhật cấu hình."""
+        return None
+
     def set_params(self, **params: object) -> Self:
         """Cập nhật tham số và yêu cầu fit lại nếu cấu hình thay đổi."""
         for key in params:
             if key not in self._params:
                 raise ValueError(f"Có khóa lạ: {key}")
+
+        for key, value in params.items():
+            self._validate_param(key, value)
 
         if any(self._params[key] != value for key, value in params.items()):
             self._params.update(params)
