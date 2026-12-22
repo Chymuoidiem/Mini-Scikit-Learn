@@ -3,6 +3,7 @@
 Môn Phương pháp lập trình hướng đối tượng (Python), học kỳ 1, 2026–2027.
 
 - **Đề tài:** 06, Mini scikit-learn (gói `minisk`)
+- **Nhóm:** 10
 
 | Họ và tên | MSSV | Phần phụ trách chính |
 | --- | --- | --- |
@@ -59,9 +60,11 @@ Kết quả cần đạt là dự đoán gần `[9, 11]`, MSE nhỏ hơn `1e-10`
 
 ### Phạm vi hai mốc
 
-| Mốc | Phạm vi | Điều kiện đạt |
+| Mốc | Phạm vi | Điều kiện nghiệm thu kỹ thuật |
 | --- | --- | --- |
 | Mốc 1 | Các lớp lõi chạy được từ dữ liệu đến MSE. Có kế thừa, ABC, Protocol và unit test đầu tiên | Ví dụ trên chạy đúng. `ruff check .`, `mypy --strict src` và `pytest` đều đạt |
 | Mốc 2 | Đủ F1 đến F7. Có mixin, exception riêng, context manager và ít nhất hai mẫu thiết kế | Ba lệnh trên đều đạt, độ bao phủ test từ 70% trở lên |
+
+Các tiêu chí trên dùng để kiểm tra phần triển khai. Hồ sơ và tệp nộp của từng mốc theo yêu cầu của đề bài.
 
 Mỗi người viết test cho phần mình phụ trách. Mỗi thay đổi đi qua một pull request và được một thành viên khác duyệt trước khi gộp.
