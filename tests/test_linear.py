@@ -1,1 +1,53 @@
 """TV3 · C04 đến C06. Thử hồi quy, dự đoán trước fit và thay đổi fit_intercept."""
+
+import numpy as np
+import pytest
+
+from minisk.linear import LinearRegression
+from minisk.types import Array
+
+
+def test_fit_learns_line() -> None:
+    X = np.array([[0.0], [1.0], [2.0]])
+    y = np.array([1.0, 3.0, 5.0])
+    model = LinearRegression()
+
+    assert model.fit(X, y) is model
+    np.testing.assert_allclose(model.coef_, [2.0], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(model.intercept_, 1.0, rtol=0, atol=1e-8)
+    np.testing.assert_allclose(model.predict(np.array([[4.0]])), [9.0], rtol=0, atol=1e-8)
+
+
+def test_fit_handles_constant_column(regression_data: tuple[Array, Array]) -> None:
+    # Cột hằng 7 thành 0 sau khi trừ trung bình nên ma trận thiếu hạng
+    X, y = regression_data
+    model = LinearRegression().fit(X[:4], y[:4])
+
+    np.testing.assert_allclose(model.coef_, [2.0, 0.0], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(model.predict(X[4:]), [9.0, 11.0], rtol=0, atol=1e-8)
+
+
+def test_fit_handles_duplicate_columns() -> None:
+    # Hai cột giống nhau có vô số nghiệm, lstsq chọn nghiệm có chuẩn nhỏ nhất
+    X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+    y = np.array([1.0, 3.0, 5.0])
+    model = LinearRegression().fit(X, y)
+
+    np.testing.assert_allclose(model.coef_, [1.0, 1.0], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(model.predict(X), y, rtol=0, atol=1e-8)
+
+
+def test_params_follow_base_class() -> None:
+    model = LinearRegression()
+    assert model.get_params() == {"fit_intercept": True}
+
+    assert model.set_params(fit_intercept=False) is model
+    assert model.fit_intercept is False
+    assert model.get_params() == {"fit_intercept": False}
+
+
+def test_fit_intercept_rejects_non_bool() -> None:
+    with pytest.raises(ValueError, match="bool"):
+        LinearRegression(fit_intercept=1)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="bool"):
+        LinearRegression().set_params(fit_intercept=1)
