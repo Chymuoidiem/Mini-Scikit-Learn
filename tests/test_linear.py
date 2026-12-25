@@ -103,3 +103,56 @@ def test_fit_intercept_rejects_non_bool() -> None:
         LinearRegression(fit_intercept=1)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="bool"):
         LinearRegression().set_params(fit_intercept=1)
+
+
+def test_coefficients_on_scaled_data(regression_data: tuple[Array, Array]) -> None:
+    # Chuẩn hóa bằng tay theo docs/data.md: trung bình [1.5, 7], hệ số chia [sqrt(1.25), 1]
+    X, y = regression_data
+    X_scaled = (X - [1.5, 7.0]) / [np.sqrt(1.25), 1.0]
+    model = LinearRegression().fit(X_scaled[:4], y[:4])
+
+    np.testing.assert_allclose(model.coef_, [np.sqrt(5.0), 0.0], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(model.intercept_, 4.0, rtol=0, atol=1e-8)
+
+
+# y = 2x cho hệ số 2 dù có học hệ số chặn hay không, y = 2x + 1 mới phân biệt được hai trường hợp
+@pytest.mark.parametrize(("y", "slope"), [([0.0, 2.0, 4.0], 2.0), ([1.0, 3.0, 5.0], 2.6)])
+def test_fit_without_intercept(y: list[float], slope: float) -> None:
+    X = np.array([[0.0], [1.0], [2.0]])
+    model = LinearRegression(fit_intercept=False).fit(X, np.array(y))
+
+    np.testing.assert_allclose(model.coef_, [slope], rtol=0, atol=1e-8)
+    assert model.intercept_ == 0.0
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"fit_intercept": 1}, {"alpha": 0.1}, {"fit_intercept": False, "alpha": 0.1}],
+)
+def test_rejected_params_keep_model_unchanged(params: dict[str, object]) -> None:
+    X = np.array([[0.0], [1.0], [2.0]])
+    y = np.array([1.0, 3.0, 5.0])
+    model = LinearRegression().fit(X, y)
+
+    with pytest.raises(ValueError, match="bool|alpha"):
+        model.set_params(**params)
+
+    assert model.fit_intercept is True
+    assert model.get_params() == {"fit_intercept": True}
+    np.testing.assert_allclose(model.predict(X), y, rtol=0, atol=1e-8)
+
+
+def test_editing_get_params_copy_keeps_model_unchanged() -> None:
+    model = LinearRegression()
+    model.get_params()["fit_intercept"] = False
+
+    assert model.fit_intercept is True
+
+
+def test_score_mse_matches_hand_calculation() -> None:
+    X = np.array([[0.0], [1.0]])
+    model = LinearRegression().fit(X, np.array([1.0, 3.0]))
+
+    assert model.score_mse(X, np.array([1.0, 3.0])) == pytest.approx(0.0, abs=1e-10)
+    # Dự đoán [1, 3], đích [2, 1]: ((1 - 2)^2 + (3 - 1)^2) / 2 = 2.5
+    assert model.score_mse(X, np.array([2.0, 1.0])) == pytest.approx(2.5)
