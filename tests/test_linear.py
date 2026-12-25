@@ -37,6 +37,58 @@ def test_fit_handles_duplicate_columns() -> None:
     np.testing.assert_allclose(model.predict(X), y, rtol=0, atol=1e-8)
 
 
+def test_predict_before_fit_raises() -> None:
+    with pytest.raises(RuntimeError, match="fit"):
+        LinearRegression().predict(np.array([[4.0]]))
+
+
+def test_predict_requires_refit_after_param_change() -> None:
+    X = np.array([[0.0], [1.0], [2.0]])
+    y = np.array([1.0, 3.0, 5.0])
+    model = LinearRegression().fit(X, y)
+
+    model.set_params(fit_intercept=False)
+    with pytest.raises(RuntimeError, match="fit"):
+        model.predict(np.array([[4.0]]))
+
+    # Đường qua gốc có hệ số (0*1 + 1*3 + 2*5) / (0 + 1 + 4) = 2.6 nên dự đoán 10.4, không còn 9
+    model.fit(X, y)
+    np.testing.assert_allclose(model.predict(np.array([[4.0]])), [10.4], rtol=0, atol=1e-8)
+
+
+@pytest.mark.parametrize("n_columns", [1, 3])
+def test_predict_rejects_wrong_column_count(
+    regression_data: tuple[Array, Array], n_columns: int
+) -> None:
+    X, y = regression_data
+    model = LinearRegression().fit(X, y)
+
+    # NumPy cũng báo ValueError khi nhân lệch cột nên phải so cả nội dung lỗi
+    with pytest.raises(ValueError, match=f"{n_columns} cột.*2 cột"):
+        model.predict(np.ones((2, n_columns)))
+
+
+def test_predict_rejects_1d_input() -> None:
+    model = LinearRegression().fit(np.array([[0.0], [1.0]]), np.array([1.0, 3.0]))
+
+    with pytest.raises(ValueError, match="2D"):
+        model.predict(np.array([4.0]))
+
+
+def test_refit_replaces_previous_result() -> None:
+    X = np.array([[0.0], [1.0], [2.0]])
+    model = LinearRegression().fit(X, np.array([1.0, 3.0, 5.0]))
+
+    # y = 4 - x
+    model.fit(X, np.array([4.0, 3.0, 2.0]))
+    np.testing.assert_allclose(model.coef_, [-1.0], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(model.intercept_, 4.0, rtol=0, atol=1e-8)
+
+    y_pred = model.predict(X)
+    assert y_pred.shape == (3,)
+    np.testing.assert_allclose(y_pred, [4.0, 3.0, 2.0], rtol=0, atol=1e-8)
+
+
 def test_params_follow_base_class() -> None:
     model = LinearRegression()
     assert model.get_params() == {"fit_intercept": True}

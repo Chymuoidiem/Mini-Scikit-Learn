@@ -6,7 +6,7 @@ import numpy as np
 
 from minisk.base import Regressor
 from minisk.types import Array
-from minisk.validation import check_X_y
+from minisk.validation import check_X, check_X_y
 
 
 class LinearRegression(Regressor):
@@ -49,6 +49,10 @@ class LinearRegression(Regressor):
 
     def predict(self, X: Array) -> Array:
         """Dự đoán một giá trị cho mỗi hàng của X."""
-        # C05 sẽ thêm: báo lỗi khi chưa fit, kiểm tra X và số cột
+        if not self._is_fitted:
+            raise RuntimeError("Cần gọi fit() trước khi dự đoán và sau mỗi lần đổi tham số")
+        X = check_X(X)
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError(f"X có {X.shape[1]} cột, mô hình đã học với {self.n_features_in_} cột")
         y_pred: Array = X @ self.coef_ + self.intercept_
         return y_pred
