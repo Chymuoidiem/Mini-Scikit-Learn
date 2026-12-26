@@ -21,11 +21,16 @@ class StandardScaler(Transformer):
         self._is_fitted = False
 
     def fit(self, X: ArrayLike) -> Self:
-        """Tính mean_ và scale_ (ddof=0) trên X, cột hằng dùng hệ số chia 1.0."""
+        """Tính mean_ và scale_ (ddof=0) trên X, cột hằng dùng giá trị gốc và hệ số chia 1.0."""
         X_arr = check_X(X)
-        mean: Array = np.mean(X_arr, axis=0, dtype=np.float64)
+        is_constant = np.all(X_arr == X_arr[0], axis=0)
+        mean: Array = np.where(
+            is_constant,
+            X_arr[0],
+            np.mean(X_arr, axis=0, dtype=np.float64),
+        ).astype(np.float64)
         std: Array = np.std(X_arr, axis=0, ddof=0, dtype=np.float64)
-        scale: Array = np.where(std == 0.0, 1.0, std).astype(np.float64)
+        scale: Array = np.where(is_constant | (std == 0.0), 1.0, std).astype(np.float64)
 
         self.mean_ = mean
         self.scale_ = scale
