@@ -65,3 +65,15 @@ def test_scaler_rejects_invalid_inputs() -> None:
     scaler.fit([[0.0, 7.0], [2.0, 7.0]])
     with pytest.raises(ValueError, match="2D"):
         scaler.transform([1.0, 7.0])
+
+
+def test_scaler_handles_float_constant_column() -> None:
+    X = np.array([[0.1], [0.1], [0.1]], dtype=np.float64)
+    scaler = StandardScaler().fit(X)
+
+    np.testing.assert_array_equal(scaler.mean_, np.array([0.1], dtype=np.float64))
+    np.testing.assert_array_equal(scaler.scale_, np.array([1.0], dtype=np.float64))
+    np.testing.assert_array_equal(
+        scaler.transform(X),
+        np.zeros((3, 1), dtype=np.float64),
+    )
