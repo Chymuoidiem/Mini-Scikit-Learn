@@ -1,1 +1,67 @@
 """TV2 · B05, B06. Kiểm tra cột hằng và thống kê không đổi khi xử lý tập kiểm tra."""
+
+import numpy as np
+import pytest
+
+from minisk.preprocessing import StandardScaler
+from minisk.types import Array
+
+
+def test_scaler_learns_stats_and_handles_constant_column(
+    regression_data: tuple[Array, Array],
+) -> None:
+    X, _ = regression_data
+    scaler = StandardScaler()
+
+    assert scaler.fit(X[:4]) is scaler
+    assert scaler.n_features_in_ == 2
+    assert repr(scaler) == "StandardScaler()"
+    np.testing.assert_allclose(scaler.mean_, [1.5, 7.0], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(scaler.scale_, [np.sqrt(1.25), 1.0], rtol=0, atol=1e-8)
+
+
+def test_scaler_transform_preserves_shape_and_zeros_constant_column(
+    regression_data: tuple[Array, Array],
+) -> None:
+    X, _ = regression_data
+    scaler = StandardScaler().fit(X[:4])
+
+    X_scaled = scaler.transform(X[:4])
+
+    assert X_scaled.shape == (4, 2)
+    assert X_scaled.dtype == np.float64
+    np.testing.assert_allclose(
+        X_scaled[:, 0],
+        np.array([-1.5, -0.5, 0.5, 1.5]) / np.sqrt(1.25),
+        rtol=0,
+        atol=1e-8,
+    )
+    np.testing.assert_array_equal(X_scaled[:, 1], np.zeros(4, dtype=np.float64))
+
+
+def test_transform_before_fit_raises(regression_data: tuple[Array, Array]) -> None:
+    X, _ = regression_data
+    with pytest.raises(RuntimeError, match="fit"):
+        StandardScaler().transform(X[:2])
+
+
+@pytest.mark.parametrize("n_columns", [1, 3])
+def test_transform_rejects_wrong_column_count(
+    regression_data: tuple[Array, Array],
+    n_columns: int,
+) -> None:
+    X, _ = regression_data
+    scaler = StandardScaler().fit(X[:4])
+
+    with pytest.raises(ValueError, match=f"{n_columns} cột.*2 cột"):
+        scaler.transform(np.ones((2, n_columns)))
+
+
+def test_scaler_rejects_invalid_inputs() -> None:
+    scaler = StandardScaler()
+    with pytest.raises(ValueError):
+        scaler.fit([[1.0, np.nan], [2.0, 3.0]])
+
+    scaler.fit([[0.0, 7.0], [2.0, 7.0]])
+    with pytest.raises(ValueError, match="2D"):
+        scaler.transform([1.0, 7.0])
