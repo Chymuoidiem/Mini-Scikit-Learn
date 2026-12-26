@@ -1,0 +1,16 @@
+Đề tài 06 - Mini scikit-learn (Nhóm 10)
+Repository: https://github.com/Chymuoidiem/Mini-Scikit-Learn
+Nhánh chính: main
+Tag mốc 1: moc1
+Quyền truy cập: Kho mã công khai (Public), giảng viên và trợ giảng đều có quyền đọc.
+
+Hướng dẫn dựng lại môi trường sạch (Python 3.12+):
+1. git clone https://github.com/Chymuoidiem/Mini-Scikit-Learn.git
+2. cd Mini-Scikit-Learn
+3. git checkout moc1
+4. python -m venv .venv
+5. .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+6. .\.venv\Scripts\python.exe -m minisk
+7. .\.venv\Scripts\ruff.exe check .
+8. .\.venv\Scripts\mypy.exe --strict src
+9. .\.venv\Scripts\pytest.exe
