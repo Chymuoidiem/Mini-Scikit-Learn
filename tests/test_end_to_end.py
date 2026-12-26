@@ -25,9 +25,9 @@ def record_fit_shapes(monkeypatch: pytest.MonkeyPatch, cls: Any) -> list[tuple[i
     real_fit = cls.fit
     shapes: list[tuple[int, ...]] = []
 
-    def recording_fit(self: Any, X: Array, *args: Array) -> Any:
+    def recording_fit(self: Any, X: Array, *args: Array, **kwargs: Array) -> Any:
         shapes.append(X.shape)
-        return real_fit(self, X, *args)
+        return real_fit(self, X, *args, **kwargs)
 
     monkeypatch.setattr(cls, "fit", recording_fit)
     return shapes
@@ -59,11 +59,14 @@ def test_each_part_fits_once_on_train_only(
     np.testing.assert_allclose(model.coef_, [np.sqrt(5.0), 0.0], rtol=0, atol=1e-8)
     np.testing.assert_allclose(model.intercept_, 4.0, rtol=0, atol=1e-8)
 
-    before = np.concatenate([scaler.mean_, scaler.scale_, model.coef_, [model.intercept_]])
-    pipeline.predict(split.test.X)
-    pipeline.predict(split.test.X)
-    after = np.concatenate([scaler.mean_, scaler.scale_, model.coef_, [model.intercept_]])
+    def learned_state() -> Array:
+        return np.concatenate([scaler.mean_, scaler.scale_, model.coef_, [model.intercept_]])
 
-    np.testing.assert_array_equal(after, before)
+    # So ngay sau từng lượt, vì lượt hai có thể vô tình khôi phục thay đổi của lượt một
+    state = learned_state()
+    for _ in range(2):
+        pipeline.predict(split.test.X)
+        np.testing.assert_array_equal(learned_state(), state)
+
     assert scaler_fits == [(4, 2)]
     assert model_fits == [(4, 2)]
