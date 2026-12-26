@@ -119,3 +119,11 @@ def test_refit_overwrites_previous_statistics() -> None:
     assert scaler.n_features_in_ == 3
     np.testing.assert_allclose(scaler.mean_, [2.0, 2.0, 5.0], rtol=0, atol=1e-8)
     np.testing.assert_allclose(scaler.scale_, [1.0, 1.0, 2.0], rtol=0, atol=1e-8)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_transform_rejects_non_finite_values(bad: float) -> None:
+    scaler = StandardScaler().fit([[0.0, 7.0], [2.0, 7.0]])
+
+    with pytest.raises(ValueError, match="NaN"):
+        scaler.transform([[bad, 7.0]])
