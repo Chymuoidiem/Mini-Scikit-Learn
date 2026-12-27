@@ -29,7 +29,7 @@ python -m pip install -e ".[dev]"
 python -m minisk
 ```
 
-## Kết quả demo A06
+## Kết quả demo
 
 Demo tự tạo sáu mẫu theo quy luật `y = 2x + 1`, với cột đặc trưng thứ hai
 luôn bằng `7`. `Pipeline` học thống kê chuẩn hóa và huấn luyện mô hình
