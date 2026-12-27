@@ -1,58 +1,88 @@
 # Mini scikit-learn
 
-Đề tài 06, mốc 1. Khung dự án dùng Python 3.12 trở lên và NumPy.
-Lệnh `python -m minisk` hiện kiểm tra gói có khởi động được hay không.
-Các lớp và thuật toán còn chờ nhóm triển khai.
+Đề tài 06 · Nhóm 10 · Mốc 1
 
-## Chạy trên Windows
+`minisk` là thư viện học máy cổ điển dùng Python và NumPy. Ở Mốc 1, nhóm đã
+triển khai luồng hồi quy tuyến tính với `Dataset`, `StandardScaler`,
+`LinearRegression` và `Pipeline`. Demo chia dữ liệu thành tập huấn luyện
+và tập kiểm tra, sau đó in dự đoán và sai số bình phương trung bình (MSE).
 
-Mở PowerShell trong thư mục chứa `pyproject.toml`. Nếu đã cài môi trường
-`.venv` trên máy này, có thể bắt đầu từ lệnh thứ ba.
+## Cài đặt và chạy demo
+
+Cần **Python 3.12 trở lên**. Mở terminal tại thư mục chứa `pyproject.toml`.
+Nhóm phụ thuộc `dev` cài thêm các công cụ kiểm tra của dự án.
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe -m minisk
-.\.venv\Scripts\ruff.exe check .
-.\.venv\Scripts\mypy.exe --strict src
-.\.venv\Scripts\pytest.exe
 ```
 
-Trên Linux hoặc macOS, tạo môi trường bằng `python3 -m venv .venv`, chạy
-`source .venv/bin/activate` rồi `python -m pip install -e ".[dev]"`.
-Khi môi trường đã kích hoạt, dùng `python -m minisk`, `ruff check .`,
-`mypy --strict src` và `pytest`. Xem độ bao phủ với
-`pytest --cov=src --cov-report=term-missing`.
+### Linux và macOS
 
-## Phân công
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m minisk
+```
 
-| Thành viên | Mô-đun trong src/minisk | Phần việc |
-| --- | --- | --- |
-| TV1 | __init__.py, __main__.py, types.py, base.py, pipeline.py | API, Pipeline, tích hợp, CI và kết quả kiểm tra |
-| TV2 | validation.py, data.py, preprocessing.py | Kiểm tra dữ liệu, chia tập, chuẩn hóa và thông tin repo |
-| TV3 | linear.py, metrics.py | Hồi quy tuyến tính, MSE, kiểm thử tích hợp và đề xuất |
-| Cả nhóm | tests/conftest.py, README.md, docs/ | Dữ liệu dùng chung, tài liệu và sơ đồ |
+## Kết quả demo
 
-Mỗi người viết kiểm thử cho mô-đun mình phụ trách. Các tệp Python ghi mã
-công việc ở đầu tệp. Mỗi nhánh thay đổi cần có người khác duyệt trên GitHub.
-Quy trình trong [check.yml](.github/workflows/check.yml) chạy với Python 3.12.
+Demo tự tạo sáu mẫu theo quy luật `y = 2x + 1`, với cột đặc trưng thứ hai
+luôn bằng `7`. `Pipeline` học thống kê chuẩn hóa và huấn luyện mô hình
+trên bốn mẫu đầu, rồi dùng trạng thái đã học để dự đoán hai mẫu còn lại.
 
-## Mục tiêu demo A06
+Ví dụ đầu ra trên Python 3.12
 
-Chia [sáu mẫu hồi quy](data/regression.csv) theo thứ tự với 4 mẫu huấn luyện
-và 2 mẫu kiểm tra. Cột đầu là x, cột thứ hai luôn bằng 7. Đích y = 2x + 1.
-Chỉ học thống kê chuẩn hóa trên tập huấn luyện. Sau khi tích hợp, dự đoán
-mong đợi là 9 và 11 với MSE dưới 1e-10. Fixture `regression_data` tự tạo
-dữ liệu tương đương trong bộ test để có thể chạy khi ZIP không kèm data/.
+```text
+train_samples=4
+test_samples=2
+predictions=[8.999999999999998, 10.999999999999996]
+mse=7.888609052210118e-30
+```
 
-![Kiến trúc mốc 1](docs/architecture.png)
+Lệnh kết thúc với mã `0`. Phần thập phân có thể chênh nhẹ giữa các môi
+trường. Tiêu chí nghiệm thu là dự đoán gần `[9, 11]` với sai số tuyệt đối
+tối đa `1e-8` và `0 <= MSE < 1e-10`.
 
-## Trước khi nộp
+## Kiểm tra mã nguồn
 
-- Hoàn thiện [bản nháp đề xuất](docs/DeXuat.pdf) với số nhóm, tên và MSSV thật.
-- Tự vẽ UML trong [ClassDiagram.drawio](docs/ClassDiagram.drawio) và xuất lại PNG.
-  Tệp ban đầu là trang làm việc có nhãn bản nháp.
-- Cập nhật [Repo.txt](Repo.txt) sau khi có URL GitHub và kiểm tra quyền đọc.
-- Sau khi chốt mã, chạy lại ba lệnh và thay nội dung [KiemTra.txt](KiemTra.txt)
-  bằng kết quả trên phiên bản chấm. Kết quả ban đầu chỉ kiểm tra khung dự án.
-- Gắn tag `moc1` đúng phiên bản nộp. Loại môi trường ảo, bộ nhớ đệm và .git khỏi ZIP.
+Chạy từ thư mục gốc sau khi cài `.[dev]`.
+
+Trên Windows (PowerShell)
+
+```powershell
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\python.exe -m mypy --strict src
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Trên Linux và macOS, dùng môi trường ảo đã kích hoạt.
+
+```bash
+ruff check .
+mypy --strict src
+pytest
+```
+
+Có thể xem độ bao phủ với `pytest --cov=src --cov-report=term-missing`
+trong môi trường ảo đã kích hoạt. Bộ kiểm thử dùng dữ liệu cục bộ và chạy
+được ngoại tuyến sau khi cài phụ thuộc.
+
+## Thành viên và phân công
+
+| Thành viên | Phần phụ trách |
+| --- | --- |
+| Đặng Phú Trí | Giao diện chung, Pipeline, lệnh demo và tích hợp |
+| Trương Nguyên Thắng | Kiểm tra dữ liệu, chia tập và tiền xử lý |
+| Nguyễn Khánh Huy | Mô hình hồi quy, chỉ số đánh giá và kiểm thử tích hợp |
+
+## Tài liệu trong repo
+
+- [Đề xuất đồ án](docs/DeXuat.pdf) và [phạm vi theo từng mốc](docs/scope.md)
+- [Bảng đối chiếu chức năng và kiểm thử](docs/trace.md)
+- [Dữ liệu sáu mẫu và kết quả tính tay](docs/data.md)
+- [Địa chỉ repo và tag nộp bài](Repo.txt)
