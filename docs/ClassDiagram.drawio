@@ -797,7 +797,7 @@
         <mxCell id="xmidJc8eyjhsAB3wGQv7-99" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;fontSize=20;fontColor=#1B1F24;" value="&lt;font style=&quot;font-size: 25px;&quot;&gt;{M2}&lt;/font&gt;" vertex="1">
           <mxGeometry height="30" width="60" x="719" y="3698" as="geometry" />
         </mxCell>
-        <mxCell id="xmidJc8eyjhsAB3wGQv7-101" parent="1" style="swimlane;swimlaneCorners=1;fontStyle=1;align=left;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=92;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=#6c8ebf;strokeWidth=1;fontSize=13;fillColor=#1BA1E2;fontColor=#FFFFFF;" value="&lt;span style=&quot;font-size: 22px;&quot;&gt;linear.py&lt;/span&gt;&lt;br&gt;&lt;div&gt;&lt;span style=&quot;font-size: 30px;&quot;&gt;LinearRegression&lt;/span&gt;&lt;/div&gt;" vertex="1">
+        <mxCell id="xmidJc8eyjhsAB3wGQv7-101" parent="1" style="swimlane;swimlaneCorners=1;fontStyle=1;align=left;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=92;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=#6c8ebf;strokeWidth=1;fontSize=13;fillColor=#1BA1E2;fontColor=#FFFFFF;" value="&lt;span style=&quot;font-size: 22px;&quot;&gt;data.py&lt;/span&gt;&lt;br&gt;&lt;div&gt;&lt;span style=&quot;font-size: 30px;&quot;&gt;Dataset&lt;/span&gt;&lt;/div&gt;" vertex="1">
           <mxGeometry height="458" width="560" x="30.360000000000014" y="1085" as="geometry">
             <mxRectangle height="48" width="193" x="565" y="726" as="alternateBounds" />
           </mxGeometry>
