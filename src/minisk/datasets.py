@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 
+from minisk.errors import InvalidDataError
 from minisk.types import Array
 from minisk.validation import check_X, check_X_y
 
@@ -23,38 +24,42 @@ def _read_csv_rows(csv_path: Path, expected_columns: tuple[str, ...]) -> list[di
     with csv_path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         if not reader.fieldnames:
-            raise ValueError(f"Tệp dữ liệu rỗng hoặc thiếu dòng tiêu đề: {csv_path.name}")
+            raise InvalidDataError(f"Tệp dữ liệu rỗng hoặc thiếu dòng tiêu đề: {csv_path.name}")
 
         fieldnames = [name.strip() for name in reader.fieldnames]
         missing = [col for col in expected_columns if col not in fieldnames]
         if missing:
-            raise ValueError(f"Thiếu cột bắt buộc trong {csv_path.name}: {', '.join(missing)}")
+            raise InvalidDataError(
+                f"Thiếu cột bắt buộc trong {csv_path.name}: {', '.join(missing)}"
+            )
 
         reader.fieldnames = fieldnames
         rows: list[dict[str, str]] = []
         for idx, raw_row in enumerate(reader, start=1):
             if None in raw_row:
-                raise ValueError(f"Hàng {idx} trong {csv_path.name} dư cột so với tiêu đề")
+                raise InvalidDataError(f"Hàng {idx} trong {csv_path.name} dư cột so với tiêu đề")
             if not any(value and value.strip() for value in raw_row.values()):
                 continue
             for col in expected_columns:
                 if raw_row.get(col) is None:
-                    raise ValueError(f"Hàng {idx} trong {csv_path.name} thiếu giá trị ở cột {col}")
+                    raise InvalidDataError(
+                        f"Hàng {idx} trong {csv_path.name} thiếu giá trị ở cột {col}"
+                    )
             rows.append(raw_row)
 
     if not rows:
-        raise ValueError(f"Tệp dữ liệu không có dòng mẫu nào: {csv_path.name}")
+        raise InvalidDataError(f"Tệp dữ liệu không có dòng mẫu nào: {csv_path.name}")
     return rows
 
 
 def _parse_float(raw: str, column: str, row_index: int) -> float:
     text = raw.strip()
     if not text:
-        raise ValueError(f"Giá trị rỗng ở cột {column}, hàng {row_index}")
+        raise InvalidDataError(f"Giá trị rỗng ở cột {column}, hàng {row_index}")
     try:
         return float(text)
     except ValueError as exc:
-        raise ValueError(
+        raise InvalidDataError(
             f"Không thể đổi giá trị {text!r} ở cột {column}, hàng {row_index}"
         ) from exc
 
@@ -87,7 +92,7 @@ def load_iris(path: Path | str | None = None) -> tuple[Array, list[str]]:
         features.append([_parse_float(row[col], col, idx) for col in IRIS_FEATURE_COLUMNS])
         label = row[IRIS_TARGET_COLUMN].strip()
         if not label:
-            raise ValueError(f"Nhãn lớp rỗng ở cột {IRIS_TARGET_COLUMN}, hàng {idx}")
+            raise InvalidDataError(f"Nhãn lớp rỗng ở cột {IRIS_TARGET_COLUMN}, hàng {idx}")
         labels.append(label)
 
     X = check_X(features)
