@@ -1,4 +1,4 @@
-"""TV1 · A02, A03. Giao diện cơ sở cho mô hình và bộ biến đổi.
+"""TV1 · A02, A03, A12. Giao diện cơ sở cho mô hình và bộ biến đổi.
 
 X là ma trận có dạng (n_samples, n_features). y và kết quả dự đoán
 là vectơ có dạng (n_samples,). Các mảng dùng kiểu float64.
@@ -7,8 +7,11 @@ là vectơ có dạng (n_samples,). Các mảng dùng kiểu float64.
 from abc import ABC, abstractmethod
 from typing import Protocol, Self
 
+from minisk.errors import InvalidDataError
 from minisk.metrics import mean_squared_error
+from minisk.mixins import ReprMixin
 from minisk.types import Array
+from minisk.validation import check_is_fitted, check_n_features, check_X
 
 
 class Estimator(ABC):
@@ -65,7 +68,35 @@ class Regressor(Estimator):
         return mean_squared_error(y, self.predict(X))
 
 
-class Transformer(ABC):
+class Classifier(Estimator):
+    """Bộ phân loại dùng chung cách chọn nhãn từ điểm của từng lớp."""
+
+    classes_: Array
+    n_features_in_: int
+
+    @abstractmethod
+    def _class_scores(self, X: Array) -> Array:
+        """Trả một hàng điểm cho mỗi mẫu, các cột theo thứ tự classes_."""
+        ...
+
+    def predict(self, X: Array) -> Array:
+        """Chọn nhãn có điểm cao nhất, hòa thì lấy nhãn đầu trong classes_."""
+        check_is_fitted(self._is_fitted)
+        X = check_X(X)
+        check_n_features(X, self.n_features_in_)
+
+        scores = self._class_scores(X)
+        expected = (X.shape[0], len(self.classes_))
+        if scores.shape != expected:
+            raise InvalidDataError(
+                f"Ma trận điểm phải có dạng {expected}, nhận được {scores.shape}"
+            )
+
+        labels: Array = self.classes_[scores.argmax(axis=1)]
+        return labels
+
+
+class Transformer(ReprMixin, ABC):
     """Lớp trừu tượng cho bộ biến đổi đặc trưng học từ X."""
 
     @abstractmethod
