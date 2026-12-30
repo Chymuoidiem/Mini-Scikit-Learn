@@ -102,6 +102,25 @@ class MinMaxScaler(Transformer):
         return scaled
 
 
+def _reject_bool_or_complex_codes(values: object) -> None:
+    if isinstance(values, (bool, np.bool_)):
+        raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
+    if isinstance(values, (complex, np.complexfloating)):
+        raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
+    if isinstance(values, np.ndarray):
+        if values.dtype.kind == "b":
+            raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
+        if values.dtype.kind == "c":
+            raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
+        if values.dtype.kind == "O":
+            for item in values.flat:
+                _reject_bool_or_complex_codes(item)
+        return
+    if isinstance(values, (list, tuple)):
+        for item in values:
+            _reject_bool_or_complex_codes(item)
+
+
 class LabelEncoder:
     """Mã hóa nhãn chuỗi thành mã số nguyên tăng dần theo thứ tự từ điển."""
 
@@ -147,13 +166,16 @@ class LabelEncoder:
     def inverse_transform(self, codes: ArrayLike) -> list[str]:
         """Giải mã vectơ mã số nguyên không âm về danh sách nhãn gốc."""
         check_is_fitted(self._is_fitted)
-        raw = np.asarray(codes)
-        if raw.dtype.kind == "b":
-            raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
-        if raw.dtype.kind == "c":
-            raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
+        _reject_bool_or_complex_codes(codes)
         try:
+            raw = np.asarray(codes)
+            if raw.dtype.kind == "b":
+                raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
+            if raw.dtype.kind == "c":
+                raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
             arr: Array = np.asarray(raw, dtype=np.float64)
+        except InvalidDataError:
+            raise
         except (TypeError, ValueError, OverflowError) as exc:
             raise InvalidDataError("Không thể chuyển codes sang mảng float64") from exc
         if arr.ndim != 1:
