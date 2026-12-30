@@ -1,4 +1,8 @@
-# Đối chiếu chức năng, kiểm thử và sơ đồ lớp (B08)
+# Đối chiếu chức năng, kiểm thử và sơ đồ lớp
+
+**Mốc 2** · [Quyết định A11 và giao diện dùng chung](#a11)
+
+**Mốc 1** · Bảng B08 và đối chiếu A08 ở mục 1–2.
 
 Đề tài 06, Nhóm 10, mốc 1. Tài liệu này đối chiếu bảy chức năng trong
 [docs/DeXuat.md](DeXuat.md) và [docs/scope.md](scope.md) với mã nguồn, bộ kiểm
@@ -37,3 +41,64 @@ Chú thích người phụ trách: TV1 (A) – Đặng Phú Trí, TV2 (B) – Tr
 - **A08.** [Sơ đồ lớp](ClassDiagram.png) và [tệp nguồn](ClassDiagram.drawio) mô tả cả hai mốc. Khi đối chiếu với mã mốc 1, dùng tên lớp `Dataset` trong `data.py` và kiểu đầu vào `ArrayLike` của `StandardScaler`.
 - **F3.** Sơ đồ đã thể hiện quan hệ phụ thuộc của `Pipeline` vào `validation.py`. Phương thức `fit` gọi `check_X_y`, còn `predict` gọi `check_X`. Ở mốc 1, nhóm đã kiểm thử pipeline không có bước biến đổi và pipeline có hai bộ biến đổi giả. Tuần 2 sẽ thử nhiều bước với bộ biến đổi và bộ phân loại thực tế.
 - **F6.** C09 kiểm tra kết quả demo từ bản cài. Việc lưu và tải lại mô hình trong `persistence.py` thuộc mốc 2.
+
+<a id="a11"></a>
+
+## 3. A11 · Điểm xuất phát của mốc 2
+
+**Dùng cả [nguồn UML](ClassDiagram.drawio) và [ảnh PNG](ClassDiagram.png)
+từ [PR #33](https://github.com/Chymuoidiem/Mini-Scikit-Learn/pull/33).**
+PR đã gộp vào `main` lúc 12:10 ngày 29/12/2026 (UTC+7), tại
+[`fff5968`](https://github.com/Chymuoidiem/Mini-Scikit-Learn/commit/fff5968bcf1f555ca5d878df51210a568f5f095d).
+Giữ [tag `moc1`](https://github.com/Chymuoidiem/Mini-Scikit-Learn/tree/moc1)
+ở commit đã nộp `0f355b3`.
+
+- Các mục màu hồng là thiết kế cần triển khai. Ví dụ, `model_selection.py`
+  chưa có tại `fff5968`. Các quy ước dưới đây dùng cho PR mốc 2.
+### Giao diện cho B10, C10 và A12
+
+| Thành phần | Quy ước triển khai |
+| --- | --- |
+| Mảng số | Giữ `Array = NDArray[np.float64]`. `X` có dạng `(n, d)`, `n, d > 0`. `y` và kết quả `predict` có dạng `(n,)`. Chỉ nhận số thực hữu hạn, từ chối bool, số phức và vectơ cột cho `y`. |
+| Kiểu dùng chung trong `types.py` | `Indices = NDArray[np.intp]`, `Scalar = bool \| int \| float \| str`, `Params = dict[str, Scalar]`, `Grid = dict[str, Sequence[Scalar]]`. Giữ `dict[str, object]` cho `get_params()` vì Pipeline chứa cả đối tượng. |
+| `errors.py` | `MiniSKError(Exception)`, `InvalidDataError(MiniSKError, ValueError)` và `NotFittedError(MiniSKError, RuntimeError)`. Bắt được qua lỗi gốc lẫn kiểu cũ. |
+| `validation.py` | Giữ `check_X(X)`, `check_X_y(X, y)`. Thêm `check_is_fitted(is_fitted: bool) -> None` và `check_n_features(X: Array, n: int) -> None`. Kiểm trạng thái trước, sau đó kiểm X và số cột. Chưa học báo `NotFittedError`, dữ liệu sai báo `InvalidDataError`. Giữ từ khóa lỗi đang được test, kể cả `fit`, `1D`, `2D`, `NaN`, `số phức` và số cột thực tế trước số cột đã học. |
+| `Predictor` và `Classifier` | Giữ `fit(X, y) -> Self`, `predict(X) -> Array`. Lớp con học `classes_` tăng dần và `n_features_in_`. `_class_scores(X)` trả ma trận `(n, số lớp)`. `Classifier.predict` kiểm tra rồi trả `classes_[scores.argmax(axis=1)]`. Hòa chọn nhãn nhỏ nhất. |
+| `Pipeline` | Giữ 0 đến nhiều Transformer theo thứ tự và một Predictor. `get_params()` trả dict mới. Với `set_params(*, steps=None, model=None)`, `None` giữ nguyên và `steps=()` xóa mọi bước. Kiểm cả hai trước khi thay. Cấu hình đổi hoặc fit lỗi thì chặn predict đến lần fit thành công. |
+| `ReprMixin` | Theo phần 05 của UML, `Transformer` kế thừa `ReprMixin`, `MinMaxScaler` nhận qua `Transformer`, `LabelEncoder` nhận trực tiếp. Giữ `StandardScaler.__repr__` hiện tại. A15 kiểm phương thức thực tế trên hai lớp mới. |
+
+### Tham số và dữ liệu kiểm thử
+
+| Mô hình | Giá trị mặc định | Điều kiện và ca kiểm |
+| --- | --- | --- |
+| `LinearRegression` | `fit_intercept=True` | Chỉ nhận bool. Giữ bài hồi quy 4/2, dự đoán gần `[9, 11]` với `atol=1e-8`, `rtol=0`. |
+| `KNeighborsClassifier` | `n_neighbors=5` | Số nguyên dương, tối đa bằng số mẫu học. Khoảng cách Euclid bằng nhau ưu tiên thứ tự train. Với `x=[0,2,5,9]`, `y=[2,2,8,8]`, tại `x=4` các giá trị k bằng 1, 2, 3 lần lượt cho 8, 2, 2. |
+| `GaussianNB` | `var_smoothing=1e-9` | Số dương hữu hạn. Dùng `ddof=0`, bảo đảm phương sai dương cả ở cột hằng. Với `x=[0,2,8,10]`, `y=[2,2,8,8]`, trung bình lớp là 1 và 9. |
+| `KMeans` | `n_clusters=3`, `max_iter=100`, `seed=42` | Số cụm và số vòng là số nguyên dương, số cụm tối đa bằng số mẫu học. Seed nguyên không âm. `fit(X, y=None)` bỏ qua y. Với bốn điểm 0, 2, 8, 10 và hai cụm, kỳ vọng tâm 1 và 9, inertia bằng 4. |
+
+- Không nhận bool thay cho tham số số học. `get_params()` trả bản sao.
+  `set_params` từ chối khóa lạ hoặc giá trị sai trước khi cập nhật.
+  Giữ trạng thái nếu cấu hình không đổi. Đổi giá trị thì phải fit lại.
+- B11 giữ [CSV hồi quy](../data/regression.csv) và chuẩn bị [Iris từ UCI](https://archive.ics.uci.edu/dataset/53/iris)
+  gồm 150 hàng, 4 cột số và 3 loài, mỗi loài 50 hàng. Ghi nguồn, giấy phép,
+  thứ tự hàng và tên lớp. Chia theo chỉ số chung 120/30, `shuffle=True`,
+  `seed=42`. Giữ nhãn chuỗi riêng, học `LabelEncoder` trên nhãn train.
+  Không đưa ID hoặc nhãn vào X. Dùng lại đúng chỉ số khi đối chiếu.
+- C10 giữ thư viện lõi chỉ dùng Python và NumPy. Chỉ cài `scikit-learn`
+  trong nhóm `dev` và import ở test. Giữ fixture `regression_data`, thêm
+  ca nhãn 2 và 8 cùng ID hàng để phát hiện rò rỉ. Với CV, mỗi fold tạo
+  mới model và các bước học từ dữ liệu, chỉ fit trên phần train của fold.
+
+### Kiểm tra tại fff5968
+
+Sau khi [cài nhóm dev](../README.md), chạy từ thư mục gốc trên Python
+3.12.14, NumPy 2.6.0. Đây là số đo trước khi thêm mã mốc 2.
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `git rev-parse "moc1^{commit}"` | `0f355b34a0eecb5119e330a23ed1e9e4f1100d1c` |
+| `git diff --name-only moc1 fff5968` | `docs/ClassDiagram.drawio`, `docs/ClassDiagram.png` |
+| `ruff check .` | Đạt |
+| `mypy --strict src` | Đạt trên 10 tệp |
+| `pytest --cov=src --cov-report=term-missing` | 139 test đạt, độ bao phủ 90% (252/281 câu lệnh). Riêng `__main__.py` ghi nhận 0% khi test CLI chạy qua tiến trình con. |
+| `python -m minisk` | 4 mẫu học, 2 mẫu thử, dự đoán xấp xỉ `[9, 11]`, MSE `7.888609052210118e-30` |
