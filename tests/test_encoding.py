@@ -1,0 +1,131 @@
+"""TV2 · B12. Kiểm tra lõi MinMaxScaler và LabelEncoder (chưa gắn ReprMixin)."""
+
+import numpy as np
+import pytest
+from numpy.typing import ArrayLike
+
+from minisk.errors import InvalidDataError, NotFittedError
+from minisk.preprocessing import LabelEncoder, MinMaxScaler
+
+
+def test_minmax_scaler_matches_hand_calculation_and_constant_column() -> None:
+    X_train = np.array([[1.0, 7.0], [3.0, 7.0]])
+    X_test = np.array([[5.0, 7.0]])
+    scaler = MinMaxScaler()
+
+    fitted = scaler.fit(X_train)
+    assert fitted is scaler
+    np.testing.assert_allclose(scaler.data_min_, [1.0, 7.0])
+    np.testing.assert_allclose(scaler.range_, [2.0, 1.0])
+    assert scaler.n_features_in_ == 2
+
+    train_scaled = scaler.transform(X_train)
+    test_scaled = scaler.transform(X_test)
+    np.testing.assert_allclose(train_scaled, [[0.0, 0.0], [1.0, 0.0]])
+    np.testing.assert_allclose(test_scaled, [[2.0, 0.0]])
+    # Không cập nhật min/range khi biến đổi tập kiểm tra
+    np.testing.assert_allclose(scaler.data_min_, [1.0, 7.0])
+    np.testing.assert_allclose(scaler.range_, [2.0, 1.0])
+
+
+def test_minmax_scaler_handles_float_constant_column() -> None:
+    X = np.array([[0.1], [0.1], [0.1]])
+    scaler = MinMaxScaler().fit(X)
+
+    np.testing.assert_array_equal(scaler.data_min_, [0.1])
+    np.testing.assert_array_equal(scaler.range_, [1.0])
+    np.testing.assert_array_equal(scaler.transform(X), np.zeros((3, 1)))
+
+
+def test_minmax_scaler_keeps_input_unchanged_and_refit_overwrites() -> None:
+    X = np.array([[1.0, 10.0], [5.0, 20.0]])
+    original = X.copy()
+    scaler = MinMaxScaler().fit(X)
+    transformed = scaler.transform(X)
+    transformed[0, 0] = -99.0
+    np.testing.assert_array_equal(X, original)
+
+    scaler.fit([[10.0, 0.0], [20.0, 4.0]])
+    np.testing.assert_allclose(scaler.data_min_, [10.0, 0.0])
+    np.testing.assert_allclose(scaler.range_, [10.0, 4.0])
+
+
+def test_minmax_scaler_validation_errors() -> None:
+    scaler = MinMaxScaler()
+    with pytest.raises(NotFittedError, match="fit"):
+        scaler.transform([[1.0, 2.0]])
+
+    scaler.fit([[1.0, 2.0], [3.0, 4.0]])
+    with pytest.raises(InvalidDataError, match="3 cột.*2 cột"):
+        scaler.transform([[1.0, 2.0, 3.0]])
+    with pytest.raises(InvalidDataError, match="2D"):
+        scaler.transform([1.0, 2.0])
+    with pytest.raises(InvalidDataError, match="NaN"):
+        scaler.transform([[np.nan, 2.0]])
+
+
+def test_label_encoder_roundtrip_sorted_classes() -> None:
+    encoder = LabelEncoder()
+    fitted = encoder.fit(["b", "a", "b"])
+    assert fitted is encoder
+    np.testing.assert_array_equal(encoder.classes_, np.array(["a", "b"]))
+
+    codes = encoder.transform(["b", "a", "b"])
+    assert codes.dtype == np.float64
+    np.testing.assert_array_equal(codes, [1.0, 0.0, 1.0])
+    assert encoder.inverse_transform(codes) == ["b", "a", "b"]
+
+
+def test_label_encoder_refit_overwrites_previous_classes() -> None:
+    encoder = LabelEncoder().fit(["b", "a"])
+    encoder.fit(["z", "m", "m"])
+    np.testing.assert_array_equal(encoder.classes_, np.array(["m", "z"]))
+    np.testing.assert_array_equal(encoder.transform(["z", "m"]), [1.0, 0.0])
+
+
+def test_label_encoder_rejects_unfitted_and_unknown_label() -> None:
+    encoder = LabelEncoder()
+    with pytest.raises(NotFittedError, match="fit"):
+        encoder.transform(["a"])
+    with pytest.raises(NotFittedError, match="fit"):
+        encoder.inverse_transform([0])
+
+    encoder.fit(["b", "a", "b"])
+    with pytest.raises(InvalidDataError, match="Nhãn lạ"):
+        encoder.transform(["c"])
+
+
+@pytest.mark.parametrize(
+    "bad_labels",
+    [
+        "ab",
+        [],
+        ["a", "   "],
+        ["a", 1],
+    ],
+)
+def test_label_encoder_rejects_invalid_labels(bad_labels: object) -> None:
+    encoder = LabelEncoder()
+    with pytest.raises(InvalidDataError):
+        encoder.fit(bad_labels)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "bad_codes",
+    [
+        [-1],
+        [1.5],
+        [2],
+        [],
+        [[0, 1]],
+        [True],
+        [np.nan],
+        [np.inf],
+        [complex(1, 0)],
+        ["a"],
+    ],
+)
+def test_label_encoder_rejects_invalid_codes(bad_codes: ArrayLike) -> None:
+    encoder = LabelEncoder().fit(["b", "a", "b"])
+    with pytest.raises(InvalidDataError):
+        encoder.inverse_transform(bad_codes)
