@@ -1,4 +1,4 @@
-"""TV1 · A05. Dùng đối tượng giả để kiểm tra thứ tự fit, transform và predict."""
+"""TV1 · A05, A13. Dùng đối tượng giả để kiểm tra thứ tự fit, transform và predict."""
 
 from typing import Self
 
@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from minisk.base import Predictor, Transformer
+from minisk.errors import InvalidDataError, NotFittedError
 from minisk.pipeline import Pipeline
 from minisk.types import Array
 
@@ -165,3 +166,155 @@ def test_pipeline_validates_predict_input_before_transforming(
         pipeline.predict(X[:, 0])
 
     assert calls == []
+
+
+def test_get_params_returns_a_fresh_mapping() -> None:
+    calls: list[str] = []
+    step = FakeTransformer(calls, "step")
+    model = FakePredictor(calls)
+    pipeline = Pipeline([step], model)
+
+    params = pipeline.get_params()
+    assert params == {"steps": (step,), "model": model}
+    params.clear()
+
+    assert pipeline.get_params() == {"steps": (step,), "model": model}
+    assert pipeline.steps == (step,)
+    assert pipeline.model is model
+
+
+def test_unchanged_params_keep_fit(regression_data: tuple[Array, Array]) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    step = FakeTransformer(calls, "add", offset=2)
+    model = FakePredictor(calls)
+    pipeline = Pipeline([step], model).fit(X, y)
+
+    assert pipeline.set_params() is pipeline
+    pipeline.set_params(steps=None, model=None)
+    pipeline.set_params(steps=[step], model=model)
+    np.testing.assert_array_equal(pipeline.predict(X), X[:, 0] + 2)
+
+
+def test_replacing_model_keeps_steps_and_requires_refit(
+    regression_data: tuple[Array, Array],
+) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    step = FakeTransformer(calls, "add", offset=2)
+    pipeline = Pipeline([step], FakePredictor(calls)).fit(X, y)
+    new_model = FakePredictor(calls)
+    calls.clear()
+
+    assert pipeline.set_params(model=new_model) is pipeline
+    assert pipeline.steps == (step,)
+    assert pipeline.model is new_model
+    with pytest.raises(NotFittedError):
+        pipeline.predict(X)
+    assert calls == []
+
+    pipeline.fit(X, y)
+    assert new_model.fit_input is not None
+    np.testing.assert_array_equal(pipeline.predict(X), X[:, 0] + 2)
+
+
+def test_empty_steps_remove_transformers_and_require_refit(
+    regression_data: tuple[Array, Array],
+) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    model = FakePredictor(calls)
+    pipeline = Pipeline([FakeTransformer(calls, "add", offset=2)], model).fit(X, y)
+
+    pipeline.set_params(steps=())
+    assert pipeline.steps == ()
+    assert pipeline.model is model
+    with pytest.raises(NotFittedError):
+        pipeline.predict(X)
+    np.testing.assert_array_equal(pipeline.fit(X, y).predict(X), X[:, 0])
+
+
+def test_replace_both_and_keep_step_order(regression_data: tuple[Array, Array]) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    pipeline = Pipeline([], FakePredictor(calls)).fit(X, y)
+    add = FakeTransformer(calls, "add", offset=2)
+    scale = FakeTransformer(calls, "scale", factor=3)
+    steps = [add, scale]
+    model = FakePredictor(calls)
+
+    pipeline.set_params(steps=steps, model=model)
+    steps.clear()
+    assert pipeline.steps == (add, scale)
+    assert pipeline.model is model
+    np.testing.assert_array_equal(pipeline.fit(X, y).predict(X), (X[:, 0] + 2) * 3)
+
+    pipeline.set_params(steps=[scale, add])
+    with pytest.raises(NotFittedError):
+        pipeline.predict(X)
+    np.testing.assert_array_equal(pipeline.fit(X, y).predict(X), X[:, 0] * 3 + 2)
+
+
+@pytest.mark.parametrize("bad_key", ["steps", "text", "model", "unknown"])
+def test_rejected_config_keeps_both_components_and_fit(
+    regression_data: tuple[Array, Array], bad_key: str
+) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    step = FakeTransformer(calls, "add", offset=2)
+    model = FakePredictor(calls)
+    pipeline = Pipeline([step], model).fit(X, y)
+
+    if bad_key == "steps":
+        with pytest.raises(InvalidDataError):
+            pipeline.set_params(steps=[step, object()], model=FakePredictor(calls))
+    elif bad_key == "text":
+        with pytest.raises(InvalidDataError):
+            pipeline.set_params(steps="", model=FakePredictor(calls))
+    elif bad_key == "model":
+        with pytest.raises(InvalidDataError):
+            pipeline.set_params(steps=(), model=step)
+    else:
+        with pytest.raises(TypeError):
+            pipeline.set_params(steps=(), unknown=True)
+
+    assert pipeline.steps == (step,)
+    assert pipeline.model is model
+    np.testing.assert_array_equal(pipeline.predict(X), X[:, 0] + 2)
+
+
+@pytest.mark.parametrize("depth", [0, 1, 2], ids=["self", "two_pipelines", "three_pipelines"])
+def test_model_cycle_is_rejected_without_changing_fitted_pipeline(
+    regression_data: tuple[Array, Array], depth: int
+) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    step = FakeTransformer(calls, "add", offset=2)
+    model = FakePredictor(calls)
+    pipeline = Pipeline([step], model).fit(X, y)
+    candidate = pipeline
+    for _ in range(depth):
+        candidate = Pipeline([], candidate)
+
+    with pytest.raises(InvalidDataError, match="vòng tham chiếu"):
+        pipeline.set_params(steps=(), model=candidate)
+
+    assert pipeline.steps == (step,)
+    assert pipeline.model is model
+    np.testing.assert_array_equal(pipeline.predict(X), X[:, 0] + 2)
+
+
+def test_nested_pipeline_without_cycle_can_be_used_as_model(
+    regression_data: tuple[Array, Array],
+) -> None:
+    X, y = regression_data
+    calls: list[str] = []
+    add = FakeTransformer(calls, "add", offset=2)
+    scale = FakeTransformer(calls, "scale", factor=3)
+    inner = Pipeline([scale], FakePredictor(calls))
+    outer = Pipeline([add], FakePredictor(calls)).fit(X, y)
+
+    outer.set_params(model=inner)
+    with pytest.raises(NotFittedError):
+        outer.predict(X)
+    np.testing.assert_array_equal(outer.fit(X, y).predict(X), (X[:, 0] + 2) * 3)
