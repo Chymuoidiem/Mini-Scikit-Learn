@@ -21,8 +21,10 @@ def test_minmax_scaler_matches_hand_calculation_and_constant_column() -> None:
 
     train_scaled = scaler.transform(X_train)
     test_scaled = scaler.transform(X_test)
+    below_min_scaled = scaler.transform(np.array([[-1.0, 7.0]]))
     np.testing.assert_allclose(train_scaled, [[0.0, 0.0], [1.0, 0.0]])
     np.testing.assert_allclose(test_scaled, [[2.0, 0.0]])
+    np.testing.assert_allclose(below_min_scaled, [[-1.0, 0.0]])
     # Không cập nhật min/range khi biến đổi tập kiểm tra
     np.testing.assert_allclose(scaler.data_min_, [1.0, 7.0])
     np.testing.assert_allclose(scaler.range_, [2.0, 1.0])
@@ -109,6 +111,10 @@ def test_label_encoder_rejects_invalid_labels(bad_labels: object) -> None:
     with pytest.raises(InvalidDataError):
         encoder.fit(bad_labels)  # type: ignore[arg-type]
 
+    fitted = LabelEncoder().fit(["b", "a", "b"])
+    with pytest.raises(InvalidDataError):
+        fitted.transform(bad_labels)  # type: ignore[arg-type]
+
 
 @pytest.mark.parametrize(
     "bad_codes",
@@ -119,6 +125,14 @@ def test_label_encoder_rejects_invalid_labels(bad_labels: object) -> None:
         [],
         [[0, 1]],
         [True],
+        [True, 0.0],
+        [1, False],
+        [np.bool_(True), 0.0],
+        (True, 0),
+        np.array([True, False]),
+        np.array([complex(1, 0), complex(0, 0)]),
+        np.array([True, 0], dtype=object),
+        np.array([complex(1, 0), 0], dtype=object),
         [np.nan],
         [np.inf],
         [complex(1, 0)],
@@ -129,3 +143,10 @@ def test_label_encoder_rejects_invalid_codes(bad_codes: ArrayLike) -> None:
     encoder = LabelEncoder().fit(["b", "a", "b"])
     with pytest.raises(InvalidDataError):
         encoder.inverse_transform(bad_codes)
+
+
+def test_label_encoder_rejects_ragged_codes_preserving_cause() -> None:
+    encoder = LabelEncoder().fit(["b", "a", "b"])
+    with pytest.raises(InvalidDataError) as exc_info:
+        encoder.inverse_transform([[0, 1], [0]])  # type: ignore[arg-type]
+    assert isinstance(exc_info.value.__cause__, ValueError)
