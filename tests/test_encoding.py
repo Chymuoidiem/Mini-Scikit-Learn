@@ -1,10 +1,11 @@
-"""TV2 · B12. Kiểm tra lõi MinMaxScaler và LabelEncoder (chưa gắn ReprMixin)."""
+"""TV2 · B12. Kiểm tra MinMaxScaler, LabelEncoder và ReprMixin."""
 
 import numpy as np
 import pytest
 from numpy.typing import ArrayLike
 
 from minisk.errors import InvalidDataError, NotFittedError
+from minisk.mixins import ReprMixin
 from minisk.preprocessing import LabelEncoder, MinMaxScaler
 
 
@@ -150,3 +151,18 @@ def test_label_encoder_rejects_ragged_codes_preserving_cause() -> None:
     with pytest.raises(InvalidDataError) as exc_info:
         encoder.inverse_transform([[0, 1], [0]])  # type: ignore[arg-type]
     assert isinstance(exc_info.value.__cause__, ValueError)
+
+
+def test_minmax_scaler_and_label_encoder_use_repr_mixin() -> None:
+    scaler = MinMaxScaler()
+    encoder = LabelEncoder()
+
+    assert repr(scaler) == "MinMaxScaler()"
+    assert repr(encoder) == "LabelEncoder()"
+    assert MinMaxScaler.__repr__ is ReprMixin.__repr__
+    assert LabelEncoder.__repr__ is ReprMixin.__repr__
+
+    scaler.fit([[1.0, 7.0], [3.0, 7.0]])
+    encoder.fit(["b", "a", "b"])
+    assert repr(scaler) == "MinMaxScaler()"
+    assert repr(encoder) == "LabelEncoder()"
