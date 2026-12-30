@@ -12,6 +12,22 @@ from minisk.types import Array
 from minisk.validation import check_X_y
 
 
+def _has_invalid_contains_value(values: object) -> bool:
+    if isinstance(values, (bool, np.bool_, complex, np.complexfloating)):
+        return True
+    if isinstance(values, (str, bytes, np.str_, np.bytes_)):
+        return True
+    if isinstance(values, np.ndarray):
+        if values.dtype.kind in ("b", "c", "U", "S"):
+            return True
+        if values.dtype.kind == "O":
+            return any(_has_invalid_contains_value(item) for item in values.flat)
+        return False
+    if isinstance(values, (list, tuple)):
+        return any(_has_invalid_contains_value(item) for item in values)
+    return False
+
+
 class Dataset:
     """Tập dữ liệu có giám sát giữ bản sao riêng của X và y."""
 
@@ -48,12 +64,17 @@ class Dataset:
         if not isinstance(row, tuple) or len(row) != 2:
             return False
         x_raw, y_raw = row
-        if isinstance(y_raw, bool):
+        if _has_invalid_contains_value(x_raw) or _has_invalid_contains_value(y_raw):
             return False
         try:
             x_arr = np.asarray(x_raw)
             y_arr = np.asarray(y_raw)
-            if x_arr.dtype.kind in ("b", "c") or y_arr.dtype.kind in ("b", "c"):
+            if x_arr.dtype.kind in ("b", "c", "U", "S") or y_arr.dtype.kind in (
+                "b",
+                "c",
+                "U",
+                "S",
+            ):
                 return False
             if y_arr.ndim != 0:
                 return False
