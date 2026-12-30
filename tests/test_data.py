@@ -105,6 +105,28 @@ def test_dataset_contains_checks_pair_and_bad_items(
     assert "không phải cặp mẫu" not in dataset
 
 
+def test_dataset_contains_rejects_mixed_bool_complex_object_and_strings(
+    regression_data: tuple[Array, Array],
+) -> None:
+    X, y = regression_data
+    dataset = Dataset.from_arrays(X, y)
+
+    assert ([0, 7], np.array(1.0)) in dataset
+    assert ([False, 7.0], 1.0) not in dataset
+    assert ([np.bool_(False), 7.0], 1.0) not in dataset
+    assert ((False, 7.0), 1.0) not in dataset
+    assert (np.array([False, 7.0], dtype=object), 1.0) not in dataset
+    assert (np.array([complex(0, 0), 7.0], dtype=object), 1.0) not in dataset
+    assert (X[0], np.bool_(True)) not in dataset
+    assert (X[0], np.array(True, dtype=object)) not in dataset
+    assert (X[0], np.array(complex(1, 0), dtype=object)) not in dataset
+    assert ([0, 7], "1") not in dataset
+    assert (["0", "7"], 1) not in dataset
+    assert (np.array(["0", "7"]), 1) not in dataset
+    assert (X[0], b"1") not in dataset
+    assert ("07", 1.0) not in dataset
+
+
 def test_dataset_add_concatenates_without_mutating_sources(
     regression_data: tuple[Array, Array],
 ) -> None:
