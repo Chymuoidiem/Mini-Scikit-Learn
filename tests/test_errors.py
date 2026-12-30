@@ -75,3 +75,34 @@ def test_check_n_features_rejects_invalid_n(bad_n: int) -> None:
     X = np.array([[1.0, 2.0]])
     with pytest.raises(InvalidDataError):
         check_n_features(X, bad_n)
+
+
+def test_check_x_wraps_ragged_array_with_original_cause() -> None:
+    with pytest.raises(InvalidDataError, match="float64") as exc_info:
+        check_X([[1.0, 2.0], [3.0]])
+    assert isinstance(exc_info.value.__cause__, ValueError)
+
+
+@pytest.mark.parametrize(
+    ("bad_x", "keyword"),
+    [
+        ([[True, 2.0]], "bool"),
+        ([[np.bool_(True), 2.0]], "bool"),
+        ([[1.0, complex(1, 0)]], "số phức"),
+        (np.array([[True, 2.0]], dtype=object), "bool"),
+        (np.array([[1.0, complex(1, 2)]], dtype=object), "số phức"),
+        (np.array([[np.complex128(1 + 2j), 2.0]], dtype=object), "số phức"),
+        (np.array([[1.0, [False]]], dtype=object), "bool"),
+    ],
+)
+def test_check_x_rejects_mixed_and_object_bool_or_complex(
+    bad_x: ArrayLike,
+    keyword: str,
+) -> None:
+    with pytest.raises(InvalidDataError, match=keyword):
+        check_X(bad_x)
+
+
+def test_check_x_y_rejects_mixed_bool_in_y() -> None:
+    with pytest.raises(InvalidDataError, match="bool"):
+        check_X_y([[1.0], [2.0]], [False, 1])
