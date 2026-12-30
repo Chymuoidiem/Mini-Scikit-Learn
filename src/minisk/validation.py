@@ -7,14 +7,36 @@ from minisk.errors import InvalidDataError, NotFittedError
 from minisk.types import Array
 
 
-def _to_float_array(values: ArrayLike, name: str) -> Array:
-    raw = np.asarray(values)
-    if raw.dtype.kind == "b":
+def _reject_bool_or_complex(values: object, name: str) -> None:
+    if isinstance(values, (bool, np.bool_)):
         raise InvalidDataError(f"{name} phải chứa dữ liệu số, không nhận kiểu bool")
-    if raw.dtype.kind == "c":
+    if isinstance(values, (complex, np.complexfloating)):
         raise InvalidDataError(f"{name} phải chứa số thực, không nhận số phức")
+    if isinstance(values, np.ndarray):
+        if values.dtype.kind == "b":
+            raise InvalidDataError(f"{name} phải chứa dữ liệu số, không nhận kiểu bool")
+        if values.dtype.kind == "c":
+            raise InvalidDataError(f"{name} phải chứa số thực, không nhận số phức")
+        if values.dtype.kind == "O":
+            for item in values.flat:
+                _reject_bool_or_complex(item, name)
+        return
+    if isinstance(values, (list, tuple)):
+        for item in values:
+            _reject_bool_or_complex(item, name)
+
+
+def _to_float_array(values: ArrayLike, name: str) -> Array:
+    _reject_bool_or_complex(values, name)
     try:
+        raw = np.asarray(values)
+        if raw.dtype.kind == "b":
+            raise InvalidDataError(f"{name} phải chứa dữ liệu số, không nhận kiểu bool")
+        if raw.dtype.kind == "c":
+            raise InvalidDataError(f"{name} phải chứa số thực, không nhận số phức")
         arr: Array = np.asarray(raw, dtype=np.float64)
+    except InvalidDataError:
+        raise
     except (TypeError, ValueError, OverflowError) as exc:
         raise InvalidDataError(f"Không thể chuyển {name} sang mảng float64") from exc
     return arr
