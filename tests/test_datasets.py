@@ -40,6 +40,7 @@ def test_load_iris_shape_classes_and_separation() -> None:
     assert set(labels[100:]) == {"Iris-virginica"}
     np.testing.assert_allclose(X[0], [5.1, 3.5, 1.4, 0.2])
     np.testing.assert_allclose(X[-1], [5.9, 3.0, 5.1, 1.8])
+    np.testing.assert_allclose(X.sum(axis=0), [876.5, 458.1, 563.8, 179.8])
     assert np.all(np.isfinite(X))
 
 
