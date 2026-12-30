@@ -56,3 +56,32 @@ Khi `shuffle=False`, 4 mẫu đầu (`0..3`) thuộc `split.train` và 2 mẫu c
    - Kết quả tính tay `MSE = 0.0`.
    - Khi kiểm thử số thực: so `y_pred` với `[9.0, 11.0]` dùng `atol=1e-8, rtol=0`
      và kiểm tra `0.0 <= MSE < 1e-10`.
+
+## Bộ dữ liệu Iris (B11, mốc 2)
+
+Tệp [data/iris.csv](../data/iris.csv) được tải từ bộ dữ liệu Iris gốc trên
+UCI Machine Learning Repository và lưu cục bộ để chạy kiểm thử ngoại tuyến.
+
+- **Nguồn:** UCI Machine Learning Repository, Dataset ID 53 —
+  <https://archive.ics.uci.edu/dataset/53/iris> (DOI: `10.24432/C56C76`,
+  tác giả R. A. Fisher, 1936).
+- **Giấy phép:** Creative Commons Attribution 4.0 International (`CC BY 4.0`).
+- **Tệp gốc:** `iris.data` (`4.551` byte, SHA-256:
+  `6f608b71a7317216319b4d27b4d9bc84e6abd734eda7872b71a458569e2656c0`). Khi lưu
+  thành `data/iris.csv`, nhóm chỉ thêm dòng tiêu đề và giữ nguyên toàn bộ 150
+  hàng theo đúng thứ tự gốc, không có cột ID.
+- **Thứ tự cột:** bốn cột đặc trưng số `sepal_length`, `sepal_width`,
+  `petal_length`, `petal_width` (đơn vị cm, đọc thành `X` dạng `(150, 4)` kiểu
+  `float64`) và cột nhãn chuỗi `species` (đọc riêng thành `list[str]`, không
+  đưa vào `X`).
+- **Thứ tự lớp (mỗi lớp 50 mẫu):**
+  - Hàng `0..49`: `Iris-setosa`
+  - Hàng `50..99`: `Iris-versicolor`
+  - Hàng `100..149`: `Iris-virginica`
+- **Hàm đọc:** `load_iris()` và `load_regression()` trong
+  [src/minisk/datasets.py](../src/minisk/datasets.py) dùng mô-đun chuẩn `csv`
+  cùng `check_X`/`check_X_y`, cho phép truyền đường dẫn tùy chỉnh.
+- **Quy ước chia tập ở mốc 2:** chia theo chỉ số hàng chung 120/30 với
+  `shuffle=True`, `seed=42`; giữ nhãn chuỗi riêng và học `LabelEncoder` chỉ
+  trên nhãn tập huấn luyện. Dùng lại đúng dãy chỉ số đó khi đối chiếu với
+  scikit-learn ở F7.
