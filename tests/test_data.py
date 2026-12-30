@@ -92,6 +92,7 @@ def test_dataset_contains_checks_pair_and_bad_items(
 
     assert (X[0], y[0]) in dataset
     assert ([0, 7], 1) in dataset
+    assert (X[0], y[1]) not in dataset
     assert (X[0], 999.0) not in dataset
     assert ([0.0, 7.0, 3.0], 1.0) not in dataset
     assert (np.array([[0.0, 7.0]]), 1.0) not in dataset
