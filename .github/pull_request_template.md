@@ -11,5 +11,5 @@ Mô tả kết quả mong đợi và cách chạy lại.
 
 - [ ] `ruff check .`
 - [ ] `mypy --strict src`
-- [ ] `pytest`
+- [ ] `pytest --cov=src --cov-report=term-missing`
 - [ ] Đã báo cho người liên quan nếu giao diện thay đổi.

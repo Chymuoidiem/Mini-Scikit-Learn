@@ -19,7 +19,11 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
+      # Chạy demo khi mới cài phần lõi, src cần thêm gì ngoài NumPy sẽ lỗi ở đây
+      - run: python -m pip install -e .
+      - run: python -m minisk
       - run: python -m pip install -e ".[dev]"
       - run: ruff check .
       - run: mypy --strict src
-      - run: pytest
+      # KiemTra.txt dùng lệnh chính thức, không có --cov-fail-under
+      - run: pytest --cov=src --cov-report=term-missing --cov-fail-under=70
