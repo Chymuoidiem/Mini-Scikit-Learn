@@ -8,6 +8,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from minisk.base import Transformer
 from minisk.errors import InvalidDataError
+from minisk.mixins import ReprMixin
 from minisk.types import Array
 from minisk.validation import check_is_fitted, check_n_features, check_X
 
@@ -121,7 +122,7 @@ def _reject_bool_or_complex_codes(values: object) -> None:
             _reject_bool_or_complex_codes(item)
 
 
-class LabelEncoder:
+class LabelEncoder(ReprMixin):
     """Mã hóa nhãn chuỗi thành mã số nguyên tăng dần theo thứ tự từ điển."""
 
     classes_: NDArray[np.str_]
