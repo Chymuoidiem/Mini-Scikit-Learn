@@ -10,7 +10,7 @@ from minisk.base import Transformer
 from minisk.errors import InvalidDataError
 from minisk.mixins import ReprMixin
 from minisk.types import Array
-from minisk.validation import check_is_fitted, check_n_features, check_X
+from minisk.validation import _to_float_array, check_is_fitted, check_n_features, check_X
 
 
 class StandardScaler(Transformer):
@@ -103,23 +103,44 @@ class MinMaxScaler(Transformer):
         return scaled
 
 
-def _reject_bool_or_complex_codes(values: object) -> None:
-    if isinstance(values, (bool, np.bool_)):
-        raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
-    if isinstance(values, (complex, np.complexfloating)):
-        raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
+def _validate_raw_code_values(values: object) -> None:
+    if isinstance(values, (str, bytes, np.str_, np.bytes_)):
+        raise InvalidDataError("codes phải chứa mã số nguyên, không nhận chuỗi")
+    if isinstance(values, (bool, np.bool_, complex, np.complexfloating)):
+        return
+    if isinstance(values, (int, np.integer)):
+        return
+    if isinstance(values, (float, np.floating)):
+        if not np.isfinite(values):
+            raise InvalidDataError("codes không được chứa NaN hoặc vô cực")
+        if values != np.trunc(values):
+            raise InvalidDataError(f"Mã nhãn phải là số nguyên, nhận được {values}")
+        return
     if isinstance(values, np.ndarray):
-        if values.dtype.kind == "b":
-            raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
-        if values.dtype.kind == "c":
-            raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
+        if values.dtype.kind in ("U", "S"):
+            raise InvalidDataError("codes phải chứa mã số nguyên, không nhận chuỗi")
+        if values.dtype.kind == "f":
+            if not np.all(np.isfinite(values)):
+                raise InvalidDataError("codes không được chứa NaN hoặc vô cực")
+            if not np.all(values == np.trunc(values)):
+                raise InvalidDataError("Mã nhãn phải là số nguyên, không nhận số phân số")
+            return
+        if values.dtype.kind in ("i", "u", "b", "c"):
+            return
         if values.dtype.kind == "O":
             for item in values.flat:
-                _reject_bool_or_complex_codes(item)
-        return
+                _validate_raw_code_values(item)
+            return
+        raise InvalidDataError(
+            f"codes chỉ nhận số nguyên hoặc số thực nguyên, nhận được dtype {values.dtype}"
+        )
     if isinstance(values, (list, tuple)):
         for item in values:
-            _reject_bool_or_complex_codes(item)
+            _validate_raw_code_values(item)
+        return
+    raise InvalidDataError(
+        f"codes chỉ nhận số nguyên hoặc số thực nguyên, nhận được {type(values).__name__}"
+    )
 
 
 class LabelEncoder(ReprMixin):
@@ -167,18 +188,8 @@ class LabelEncoder(ReprMixin):
     def inverse_transform(self, codes: ArrayLike) -> list[str]:
         """Giải mã vectơ mã số nguyên không âm về danh sách nhãn gốc."""
         check_is_fitted(self._is_fitted)
-        _reject_bool_or_complex_codes(codes)
-        try:
-            raw = np.asarray(codes)
-            if raw.dtype.kind == "b":
-                raise InvalidDataError("codes phải chứa mã số nguyên, không nhận kiểu bool")
-            if raw.dtype.kind == "c":
-                raise InvalidDataError("codes phải chứa số thực, không nhận số phức")
-            arr: Array = np.asarray(raw, dtype=np.float64)
-        except InvalidDataError:
-            raise
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise InvalidDataError("Không thể chuyển codes sang mảng float64") from exc
+        _validate_raw_code_values(codes)
+        arr = _to_float_array(codes, "codes")
         if arr.ndim != 1:
             raise InvalidDataError(f"codes phải là vectơ 1D, nhận được {arr.shape}")
         if arr.size == 0:
