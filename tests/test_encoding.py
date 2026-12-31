@@ -1,5 +1,8 @@
 """TV2 · B12. Kiểm tra MinMaxScaler, LabelEncoder và ReprMixin."""
 
+from decimal import Decimal
+from fractions import Fraction
+
 import numpy as np
 import pytest
 from numpy.typing import ArrayLike
@@ -77,6 +80,8 @@ def test_label_encoder_roundtrip_sorted_classes() -> None:
     assert codes.dtype == np.float64
     np.testing.assert_array_equal(codes, [1.0, 0.0, 1.0])
     assert encoder.inverse_transform(codes) == ["b", "a", "b"]
+    encoder.transform(["b"])
+    np.testing.assert_array_equal(encoder.classes_, ["a", "b"])
 
 
 def test_label_encoder_refit_overwrites_previous_classes() -> None:
@@ -138,6 +143,19 @@ def test_label_encoder_rejects_invalid_labels(bad_labels: object) -> None:
         [np.inf],
         [complex(1, 0)],
         ["a"],
+        ["1"],
+        [b"1"],
+        np.array(["1"]),
+        np.array([1.0, 1.5]),
+        np.array([np.nan]),
+        [1.0 + 1e-15],
+        [np.float32(1.5)],
+        [Decimal("0.5")],
+        [Decimal("1.0000000000000000001")],
+        [Fraction(3, 2)],
+        [Fraction(10**20 + 1, 10**20)],
+        np.array([Decimal("1.0000000000000000001")], dtype=object),
+        np.array(["2026-01-01"], dtype="datetime64[D]"),
     ],
 )
 def test_label_encoder_rejects_invalid_codes(bad_codes: ArrayLike) -> None:
