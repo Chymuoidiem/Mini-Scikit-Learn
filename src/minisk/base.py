@@ -90,7 +90,7 @@ class Classifier(Estimator):
         if scores.shape != expected:
             raise InvalidDataError(
                 f"Ma trận điểm phải có dạng {expected}, nhận được {scores.shape}"
-                )
+            )
 
         labels: Array = self.classes_[scores.argmax(axis=1)]
         return labels
