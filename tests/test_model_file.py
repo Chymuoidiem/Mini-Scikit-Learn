@@ -122,3 +122,44 @@ def test_reject_non_string_key(tmp_path: Path) -> None:
         pytest.raises(InvalidDataError, match="khóa chuỗi"),
     ):
         writer.write({1: "khóa số"})  
+
+
+def test_read_twice_in_same_context(tmp_path: Path) -> None:
+    path = tmp_path / "model.json"
+    path.write_text('{"version": 1}', encoding="utf-8")
+    with JsonModelFile(path, "r") as reader:
+        assert reader.read() == {"version": 1}
+        assert reader.read() == {"version": 1}
+
+
+def test_nan_does_not_destroy_existing_file(tmp_path: Path) -> None:
+    path = tmp_path / "model.json"
+    original = b'{"version": 1}\n'
+    path.write_bytes(original)
+    with pytest.raises(InvalidDataError), JsonModelFile(path, "w") as writer:
+        writer.write({"state": {"coef_": [float("nan")]}})
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_exception_after_write_keeps_original(tmp_path: Path) -> None:
+    path = tmp_path / "model.json"
+    path.write_text('{"version": 1}', encoding="utf-8")
+    with pytest.raises(RuntimeError, match="Dừng"), JsonModelFile(path, "w") as writer:
+        writer.write({"version": 2})
+        raise RuntimeError("Dừng")
+    assert path.read_text(encoding="utf-8") == '{"version": 1}'
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_existing_file_replaced_only_after_success(tmp_path: Path) -> None:
+    path = tmp_path / "model.json"
+    path.write_text('{"old": true}', encoding="utf-8")
+    writer = JsonModelFile(path, "w")
+    with writer:
+        writer.write({"new": True})
+        assert json.loads(path.read_text(encoding="utf-8")) == {"old": True}
+    with writer:
+        pass
+    assert json.loads(path.read_text(encoding="utf-8")) == {"new": True}
+    assert list(tmp_path.iterdir()) == [path]

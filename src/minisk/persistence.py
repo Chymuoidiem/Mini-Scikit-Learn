@@ -3,8 +3,9 @@
 import json
 import math
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from types import TracebackType
-from typing import ClassVar, Literal, Self, TextIO
+from typing import IO, ClassVar, Literal, Self
 
 from minisk.errors import InvalidDataError
 
@@ -30,28 +31,46 @@ class JsonModelFile:
 
         self._path = path
         self._mode = mode
-        self._file: TextIO | None = None
+        self._file: IO[str] | None = None
+        self._written = False
 
     def __enter__(self) -> Self:
         if self._file is not None:
             raise RuntimeError("Tệp đang mở.")
 
-        self._file = self._path.open(self._mode, encoding="utf-8")
+        if self._mode == "r":
+            self._file = self._path.open("r", encoding="utf-8")
+        else:
+            self._file = NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self._path.parent, delete=False
+            )
+            self._written = False
         return self
 
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
-        exc: BaseException | None,
+        exception: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
         handle = self._file
         self._file = None
 
-        if handle is not None:
+        if handle is None:
+            return
+        if self._mode == "r":
             handle.close()
-
-    def _require_file(self, mode: Literal["r", "w"]) -> TextIO:
+            return
+        
+        temp_path = Path(handle.name)
+        try:
+            handle.close()
+            if exc_type is None and self._written:
+                temp_path.replace(self._path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+        
+    def _require_file(self, mode: Literal["r", "w"]) -> IO[str]:
         if self._file is None or self._file.closed:
             raise RuntimeError("Tệp chưa mở hoặc đã đóng. Hãy dùng with.")
         if self._mode != mode:
@@ -61,6 +80,7 @@ class JsonModelFile:
     def read(self) -> State:
         """Đọc JSON, để phần phục hồi mô hình kiểm tra version và các trường."""
         handle = self._require_file("r")
+        handle.seek(0)
         try:
             state: object = json.load(
                 handle, parse_constant=_finite_float, parse_float=_finite_float
@@ -79,12 +99,14 @@ class JsonModelFile:
             raise InvalidDataError("Trạng thái phải là dict có khóa chuỗi.")
         try:
             text = json.dumps(state, ensure_ascii=False, allow_nan=False, indent=2)
-        except (TypeError, ValueError) as exc:
-            raise InvalidDataError("Không thể mã hóa trạng thái thành JSON.") from exc
-
+        except (TypeError, ValueError) as exception:
+            raise InvalidDataError("Không thể mã hóa trạng thái thành JSON.") from exception
+        
+        self._written = False
         handle.seek(0)
         handle.write(text)
         handle.truncate()
-
+        self._written = True
+        
     def __repr__(self) -> str:
         return f"JsonModelFile(path={self._path!r}, mode={self._mode!r})"
