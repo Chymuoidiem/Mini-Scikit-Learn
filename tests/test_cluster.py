@@ -45,6 +45,16 @@ def test_kmeans_defaults_and_four_points_hand_calculation() -> None:
     assert new_preds[1] == kmeans.labels_[2]
 
 
+def test_kmeans_does_not_stop_early_on_tiny_values() -> None:
+    X = np.array([[0.0], [2e-13], [8e-13], [10e-13]])
+    # Seed 0 chọn hai tâm cuối nên điểm 8e-13 phải đổi cụm sau vòng đầu.
+    model = KMeans(n_clusters=2, seed=0).fit(X)
+
+    centers = np.sort(model.cluster_centers_[:, 0])
+    np.testing.assert_allclose(centers, [1e-13, 9e-13], rtol=1e-12, atol=0.0)
+    np.testing.assert_allclose(model.inertia_, 4e-26, rtol=1e-12, atol=0.0)
+
+
 def test_kmeans_ignores_y_and_partition_is_invariant_to_label_relabeling() -> None:
     X = np.array([[0.0], [2.0], [8.0], [10.0]])
     fit_none = KMeans(n_clusters=2, seed=42).fit(X)
@@ -57,10 +67,14 @@ def test_kmeans_ignores_y_and_partition_is_invariant_to_label_relabeling() -> No
     np.testing.assert_array_equal(fit_none.labels_, fit_y2.labels_)
     assert fit_none.inertia_ == fit_y1.inertia_ == fit_y2.inertia_
 
-    swapped = 1.0 - fit_none.labels_
+    original_labels = fit_none.predict(X)
+    fit_none.cluster_centers_ = fit_none.cluster_centers_[::-1].copy()
+    reordered_labels = fit_none.predict(X)
+
+    np.testing.assert_array_equal(reordered_labels, 1.0 - original_labels)
     np.testing.assert_array_equal(
-        _same_cluster_matrix(fit_none.labels_),
-        _same_cluster_matrix(swapped),
+        _same_cluster_matrix(original_labels),
+        _same_cluster_matrix(reordered_labels),
     )
 
 
