@@ -88,8 +88,7 @@ class KMeans(Estimator):
                 # Cụm rỗng giữ nguyên tâm cũ để tránh chia cho 0 và sinh NaN
                 if members.shape[0] > 0:
                     new_centers[cluster_id] = members.mean(axis=0, dtype=np.float64)
-            if np.allclose(new_centers, centers, rtol=0.0, atol=1e-12):
-                centers = new_centers
+            if np.array_equal(new_centers, centers):
                 break
             centers = new_centers
 
