@@ -1,13 +1,20 @@
-"""TV1 · A05, A13. Dùng đối tượng giả để kiểm tra thứ tự fit, transform và predict."""
+"""TV1 · A05, A13, A15. Kiểm tra Pipeline với lớp giả và mô hình thật."""
 
 from typing import Self
+from unittest.mock import patch
 
 import numpy as np
 import pytest
 
 from minisk.base import Predictor, Transformer
+from minisk.cluster import KMeans
 from minisk.errors import InvalidDataError, NotFittedError
+from minisk.linear import LinearRegression
+from minisk.mixins import ReprMixin
+from minisk.naive_bayes import GaussianNB
+from minisk.neighbors import KNeighborsClassifier
 from minisk.pipeline import Pipeline
+from minisk.preprocessing import LabelEncoder, MinMaxScaler, StandardScaler
 from minisk.types import Array
 
 
@@ -318,3 +325,72 @@ def test_nested_pipeline_without_cycle_can_be_used_as_model(
     with pytest.raises(NotFittedError):
         outer.predict(X)
     np.testing.assert_array_equal(outer.fit(X, y).predict(X), (X[:, 0] + 2) * 3)
+
+
+def test_real_pipeline_encodes_y_separately_and_swaps_model() -> None:
+    X = np.array([[0.0], [2.0], [8.0], [10.0]])
+    query = np.array([[1.0], [9.0]])
+    labels = ["b", "b", "a", "a"]
+    encoder = LabelEncoder().fit(labels)
+    y = encoder.transform(labels)
+    np.testing.assert_array_equal(y, [1, 1, 0, 0])
+
+    standard, minmax = StandardScaler(), MinMaxScaler()
+    knn = KNeighborsClassifier(n_neighbors=1)
+    pipe = Pipeline((standard, minmax), knn)
+    with (
+        patch.object(standard, "fit", wraps=standard.fit) as fit_standard,
+        patch.object(minmax, "fit", wraps=minmax.fit) as fit_minmax,
+        patch.object(knn, "fit", wraps=knn.fit) as fit_knn,
+    ):
+        assert pipe.fit(X, y) is pipe
+        for _ in range(2):
+            assert encoder.inverse_transform(pipe.predict(query)) == ["b", "a"]
+        pipe.predict(np.array([[1000.0]]))
+        fit_standard.assert_called_once()
+        fit_minmax.assert_called_once()
+        fit_knn.assert_called_once()
+        np.testing.assert_array_equal(fit_standard.call_args.args[0], X)
+        np.testing.assert_allclose(fit_minmax.call_args.args[0], (X - 5) / np.sqrt(17))
+        np.testing.assert_allclose(knn.X_train_, X / 10)
+        np.testing.assert_array_equal(knn.y_train_, y)
+        np.testing.assert_allclose(standard.mean_, [5.0])
+        np.testing.assert_allclose(standard.scale_, [np.sqrt(17)])
+        np.testing.assert_allclose(minmax.data_min_, [-5 / np.sqrt(17)])
+        np.testing.assert_allclose(minmax.range_, [10 / np.sqrt(17)])
+
+    nb = GaussianNB().fit(X, y)
+    pipe.set_params(model=nb)
+    assert pipe.steps == (standard, minmax)
+    assert pipe.model is nb
+    with pytest.raises(NotFittedError):
+        pipe.predict(query)
+    pipe.fit(X, y)
+    np.testing.assert_allclose(nb.theta_, [[0.9], [0.1]])
+    for _ in range(2):
+        assert encoder.inverse_transform(pipe.predict(query)) == ["b", "a"]
+
+
+def test_real_preprocessors_use_repr_mixin_after_fit() -> None:
+    scaler = MinMaxScaler().fit(np.array([[0.0], [2.0]]))
+    encoder = LabelEncoder().fit(["b", "a"])
+    for obj in (scaler, encoder):
+        assert type(obj).__repr__ is ReprMixin.__repr__
+        assert repr(obj) == f"{type(obj).__name__}()"
+
+
+def test_real_and_fake_models_share_predictor_api() -> None:
+    X = np.array([[0.0], [2.0], [8.0], [10.0]])
+    y = np.array([2.0, 2.0, 8.0, 8.0])
+    models: list[Predictor] = [
+        LinearRegression(),
+        KNeighborsClassifier(n_neighbors=1),
+        GaussianNB(),
+        KMeans(n_clusters=2, seed=42),
+        FakePredictor([]),
+    ]
+    for model in models:
+        assert model.fit(X, y) is model
+        result = model.predict(X)
+        assert result.shape == (len(X),)
+        assert np.isfinite(result).all()

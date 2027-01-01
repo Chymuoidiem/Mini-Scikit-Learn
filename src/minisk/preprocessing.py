@@ -43,13 +43,10 @@ class StandardScaler(Transformer):
 
     def transform(self, X: ArrayLike) -> Array:
         """Biến đổi X bằng mean_ và scale_ đã học mà không sửa mảng đầu vào."""
-        if not self._is_fitted:
-            raise RuntimeError("Cần gọi fit() trước khi gọi transform()")
+        check_is_fitted(self._is_fitted)
         X_arr = check_X(X)
-        if X_arr.shape[1] != self.n_features_in_:
-            raise ValueError(
-                f"X có {X_arr.shape[1]} cột, bộ chuẩn hóa đã học với {self.n_features_in_} cột"
-            )
+        check_n_features(X_arr, self.n_features_in_)
+
         scaled: Array = (X_arr - self.mean_) / self.scale_
         return scaled
 
