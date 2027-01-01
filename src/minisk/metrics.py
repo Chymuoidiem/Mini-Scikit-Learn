@@ -1,13 +1,18 @@
 """TV3 · C02, C13. MSE, accuracy, precision và recall macro, độc lập với base.py."""
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from minisk.errors import InvalidDataError
 from minisk.types import Array
+from minisk.validation import _reject_bool_or_complex
 
 
-def _to_float_array(values: Array, name: str) -> Array:
+def _to_float_array(values: ArrayLike, name: str) -> Array:
     """Chuyển đầu vào thành mảng float64, chặn bool, chuỗi và số phức."""
+    # np.asarray đổi [True, 2.0] thành [1.0, 2.0] nên phải chặn bool trong danh sách từ trước
+    if not isinstance(values, np.ndarray):
+        _reject_bool_or_complex(values, name)
     try:
         array = np.asarray(values)
     except ValueError as error:
