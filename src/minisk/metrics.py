@@ -40,10 +40,24 @@ def _check_pair(y_true: Array, y_pred: Array) -> tuple[Array, Array]:
     return y_true, y_pred
 
 
+def _scale_to_unit(values: Array) -> tuple[Array, int]:
+    """Chia values cho 2**exponent để mọi phần tử nằm trong khoảng -1 đến 1.
+
+    Chia cho lũy thừa của 2 chỉ đổi số mũ của float64 nên không làm tròn các chữ số.
+    """
+    exponent = int(np.frexp(np.abs(values).max())[1])
+    return np.ldexp(values, -exponent), exponent
+
+
 def mean_squared_error(y_true: Array, y_pred: Array) -> float:
     """Trả về trung bình bình phương sai số giữa y_true và y_pred."""
     y_true, y_pred = _check_pair(y_true, y_pred)
-    return float(np.mean((y_true - y_pred) ** 2))
+    # Thu nhỏ trước khi bình phương, nếu không tổng có thể tràn số dù trung bình thì không
+    errors, exponent = _scale_to_unit(y_true - y_pred)
+    mse = float(np.ldexp(np.mean(errors**2), 2 * exponent))
+    if not np.isfinite(mse):
+        raise InvalidDataError("MSE vượt giới hạn của float64, cần thu nhỏ y trước")
+    return mse
 
 
 def neg_mse(y_true: Array, y_pred: Array) -> float:
@@ -99,6 +113,8 @@ def silhouette_score(X: Array, labels: Array) -> float:
     if not np.all(np.isfinite(labels)):
         raise InvalidDataError("labels không thể chứa các giá trị không hữu hạn")
 
+    # Nhân X với một số dương không đổi điểm, nên thu nhỏ X để tổng khoảng cách không tràn số
+    X, _ = _scale_to_unit(X)
     # cluster_ids đổi nhãn bất kỳ thành 0, 1, 2, ... để dùng làm chỉ số mảng
     clusters, cluster_ids, sizes = np.unique(labels, return_inverse=True, return_counts=True)
     if not 2 <= len(clusters) < n_samples:
@@ -110,7 +126,8 @@ def silhouette_score(X: Array, labels: Array) -> float:
     for i, own in enumerate(cluster_ids):
         if sizes[own] == 1:
             continue
-        distances = np.linalg.norm(X - X[i], axis=1)
+        # norm bình phương hiệu nên hiệu rất nhỏ thành 0, hypot thì không
+        distances = np.hypot.reduce(X - X[i], axis=1)
         # Tổng khoảng cách từ điểm i tới từng cụm
         totals = np.bincount(cluster_ids, weights=distances)
         # Khoảng cách tới chính nó bằng 0 nên chỉ cần bớt 1 ở mẫu số
