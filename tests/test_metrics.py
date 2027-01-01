@@ -1,4 +1,4 @@
-"""TV3 · C02, C13. Kiểm tra MSE, accuracy, precision và recall macro bằng ca tính tay."""
+"""TV3 · C02, C13, C14. Kiểm tra MSE, neg_mse, accuracy, precision và recall macro."""
 
 from collections.abc import Callable
 
@@ -6,7 +6,13 @@ import numpy as np
 import pytest
 
 from minisk.errors import InvalidDataError
-from minisk.metrics import accuracy_score, mean_squared_error, precision_score, recall_score
+from minisk.metrics import (
+    accuracy_score,
+    mean_squared_error,
+    neg_mse,
+    precision_score,
+    recall_score,
+)
 from minisk.types import Array
 
 type Metric = Callable[[Array, Array], float]
@@ -69,6 +75,45 @@ def test_mse_returns_python_float() -> None:
     result = mean_squared_error(np.array([1.0, 2.0]), np.array([1.0, 3.0]))
     # np.float64 kế thừa float nên isinstance không phát hiện được
     assert type(result) is float
+
+
+@pytest.mark.parametrize(
+    ("errors", "expected"),
+    [
+        ([1e154, 1e154], 1e308),  # Tổng bình phương 2e308 vượt float64, trung bình thì không
+        ([2e154, 0.0, 0.0, 0.0], 1e308),  # Riêng bình phương 4e308 đã vượt float64
+        ([1e-154, 1e-154], 1e-308),
+    ],
+)
+def test_mse_keeps_precision_at_extreme_scale(errors: list[float], expected: float) -> None:
+    y_true = np.array(errors)
+    y_pred = np.zeros(len(errors))
+    assert mean_squared_error(y_true, y_pred) == pytest.approx(expected, rel=1e-12, abs=0)
+    assert neg_mse(y_true, y_pred) == pytest.approx(-expected, rel=1e-12, abs=0)
+
+
+@pytest.mark.filterwarnings("ignore:overflow")
+@pytest.mark.parametrize("metric", [mean_squared_error, neg_mse])
+@pytest.mark.parametrize(
+    ("y_true", "y_pred"), [([1e200, 0.0], [0.0, 0.0]), ([1e308, 0.0], [-1e308, 0.0])]
+)
+def test_mse_rejects_result_beyond_float64(
+    metric: Metric, y_true: list[float], y_pred: list[float]
+) -> None:
+    with pytest.raises(InvalidDataError, match="vượt giới hạn"):
+        metric(np.array(y_true), np.array(y_pred))
+
+
+def test_neg_mse_matches_hand_calculation() -> None:
+    # Bình phương sai số là 1 và 4, trung bình 2.5
+    result = neg_mse(np.array([1.0, 3.0]), np.array([2.0, 1.0]))
+    assert result == pytest.approx(-2.5)
+    assert type(result) is float
+
+
+def test_neg_mse_is_larger_for_better_predictions() -> None:
+    y_true = np.array([1.0, 3.0])
+    assert neg_mse(y_true, np.array([1.0, 2.0])) > neg_mse(y_true, np.array([2.0, 1.0]))
 
 
 def test_classification_metrics_match_hand_calculation() -> None:
@@ -134,7 +179,7 @@ def test_classification_metrics_reject_invalid_input(
         metric(np.array(y_true), np.array(y_pred))
 
 
-@pytest.mark.parametrize("metric", [*CLASSIFICATION_METRICS, mean_squared_error])
+@pytest.mark.parametrize("metric", [*CLASSIFICATION_METRICS, mean_squared_error, neg_mse])
 @pytest.mark.parametrize(
     ("y_true", "y_pred"),
     [([True, 2.0], [False, 8]), ([True, 2.0], [1.0, 8.0]), ([1.0, 8.0], [False, 8])],
