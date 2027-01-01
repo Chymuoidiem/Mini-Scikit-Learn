@@ -121,7 +121,10 @@ def test_classification_metrics_return_python_float(metric: Metric) -> None:
         ([2.0, np.nan], [2.0, 8.0], "hữu hạn"),
         ([2.0, 8.0], [2.0, np.nan], "hữu hạn"),
         ([2.0, 8.0], [2.0, np.inf], "hữu hạn"),
+        ([2.0, 8.0], [2.0, -np.inf], "hữu hạn"),
         (["2", "8"], [2.0, 8.0], "số thực"),
+        ([True, False], [2.0, 8.0], "số thực"),
+        ([2.0, 8.0], [2 + 1j, 8.0], "số thực"),
     ],
 )
 def test_classification_metrics_reject_invalid_input(
@@ -129,6 +132,19 @@ def test_classification_metrics_reject_invalid_input(
 ) -> None:
     with pytest.raises(InvalidDataError, match=message):
         metric(np.array(y_true), np.array(y_pred))
+
+
+@pytest.mark.parametrize("metric", [*CLASSIFICATION_METRICS, mean_squared_error])
+@pytest.mark.parametrize(
+    ("y_true", "y_pred"),
+    [([True, 2.0], [False, 8]), ([True, 2.0], [1.0, 8.0]), ([1.0, 8.0], [False, 8])],
+)
+def test_metrics_reject_bool_mixed_in_list(
+    metric: Callable[[object, object], float], y_true: list[object], y_pred: list[object]
+) -> None:
+    # Truyền thẳng list vì np.array sẽ đổi True thành 1.0 trước khi hàm kịp kiểm tra
+    with pytest.raises(InvalidDataError, match="bool"):
+        metric(y_true, y_pred)
 
 
 def test_mse_raises_library_error() -> None:
