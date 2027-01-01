@@ -64,7 +64,9 @@ def test_scores_match_normal_distribution() -> None:
         ]
         for row in query
     ]
-    np.testing.assert_allclose(model._class_scores(query), expected, rtol=1e-12)
+    # _class_scores bỏ phần chung của các lớp nên chỉ so độ chênh giữa hai lớp
+    scores = model._class_scores(query)
+    np.testing.assert_allclose(np.diff(scores), np.diff(expected), rtol=1e-12)
 
 
 def test_unbalanced_prior_moves_boundary(two_groups: tuple[Array, Array]) -> None:
@@ -132,6 +134,38 @@ def test_all_constant_columns_use_prior() -> None:
 
     np.testing.assert_allclose(model.var_, np.full((2, 2), 1e-9), rtol=1e-12)
     np.testing.assert_array_equal(result, [8.0, 8.0])
+
+
+# 1000000.1 làm lộ sai số làm tròn của mean (1 và 9 mẫu) và của var (7 và 8 mẫu)
+@pytest.mark.parametrize(
+    ("value", "counts"), [(0.0, [1, 3]), (1000000.1, [1, 9]), (1000000.1, [7, 8])]
+)
+def test_far_sample_keeps_prior_when_columns_are_constant(value: float, counts: list[int]) -> None:
+    # Khi học toàn số 0, log mật độ tại x = 10000 cỡ -5e16. Cộng thẳng log prior vào thì
+    # hai lớp hòa và ra nhãn 2, đúng ra độ chênh điểm phải còn nguyên log của tỉ số hai prior
+    y = np.repeat([2.0, 8.0], counts)
+    model = GaussianNB().fit(np.full((len(y), 1), value), y)
+    query = np.array([[10000.0], [-1e9]])
+
+    gap = math.log(counts[1] / counts[0])
+    np.testing.assert_array_equal(model.predict(query), [8.0, 8.0])
+    np.testing.assert_allclose(np.diff(model._class_scores(query)), [[gap], [gap]], rtol=1e-12)
+
+
+def test_far_constant_column_keeps_other_columns(two_groups: tuple[Array, Array]) -> None:
+    # Cột thứ hai luôn bằng 7 khi học nên không phân biệt được lớp, dù mẫu mới có giá trị rất xa
+    X, y = two_groups
+    model = GaussianNB().fit(np.column_stack((X, np.full(4, 7.0))), y)
+
+    np.testing.assert_array_equal(model.predict(np.array([[1.0, 1e6], [9.0, 1e6]])), [2.0, 8.0])
+
+
+def test_predict_rejects_sample_outside_float64(two_groups: tuple[Array, Array]) -> None:
+    X, y = two_groups
+    model = GaussianNB().fit(X, y)
+
+    with np.errstate(over="ignore"), pytest.raises(InvalidDataError, match="quá xa"):
+        model.predict(np.array([[1e200]]))
 
 
 @pytest.mark.parametrize("scale", [1e200, 1e-200])

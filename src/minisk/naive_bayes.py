@@ -49,9 +49,8 @@ class GaussianNB(Classifier):
         """Học prior, trung bình và phương sai của từng lớp rồi trả về self."""
         self._is_fitted = False
         X, y = check_X_y(X, y)
-        # Cột hằng như 0.1 vẫn có thể cho phương sai cỡ 1e-34 do làm tròn nên so thẳng giá trị
-        all_constant = bool(np.all(X == X[0]))
-        max_var = 1.0 if all_constant else float(X.var(axis=0).max())
+        is_constant = np.all(X == X[0], axis=0)
+        max_var = 1.0 if is_constant.all() else float(X.var(axis=0).max())
 
         self.classes_ = np.unique(y)
         groups = [X[y == label] for label in self.classes_]
@@ -59,6 +58,9 @@ class GaussianNB(Classifier):
         self.theta_ = np.array([group.mean(axis=0) for group in groups])
         # var mặc định ddof=0, lớp chỉ có một mẫu cho phương sai 0 trước khi làm trơn
         self.var_ = np.array([group.var(axis=0) for group in groups])
+        # mean và var của cột hằng như 0.1 bị lệch do làm tròn, gán lại để mọi lớp giống hệt nhau
+        self.theta_[:, is_constant] = X[0, is_constant]
+        self.var_[:, is_constant] = 0.0
         self.var_ += self.var_smoothing * max_var
         # X quá lớn làm phương sai thành inf hoặc NaN, X quá nhỏ làm phương sai về 0
         if not np.all(np.isfinite(self.var_) & (self.var_ > 0)):
@@ -69,11 +71,21 @@ class GaussianNB(Classifier):
         return self
 
     def _class_scores(self, X: Array) -> Array:
-        """Cộng log prior và log mật độ của các cột, mỗi hàng một mẫu, mỗi cột một nhãn."""
-        scores: Array = np.zeros((X.shape[0], len(self.classes_)))
-        for j in range(len(self.classes_)):
-            # Dùng log vì tích nhiều mật độ nhỏ sẽ về 0 ở mọi lớp
-            squared = (X - self.theta_[j]) ** 2 / self.var_[j]
-            log_density = -0.5 * (np.log(2 * np.pi * self.var_[j]) + squared)
-            scores[:, j] = np.log(self.class_prior_[j]) + log_density.sum(axis=1)
+        """Cộng log prior và log mật độ của các cột, mỗi hàng một mẫu, mỗi cột một nhãn.
+
+        Log mật độ ở từng cột của X được tính so với lớp cao nhất. Trừ cùng một số ở
+        mọi lớp không đổi nhãn thắng.
+        """
+        # Dùng log vì tích nhiều mật độ nhỏ sẽ về 0 ở mọi lớp. Mảng có dạng (lớp, mẫu, cột)
+        log_density = np.array(
+            [
+                -0.5 * (np.log(2 * np.pi * var) + (X - theta) ** 2 / var)
+                for theta, var in zip(self.theta_, self.var_, strict=True)
+            ]
+        )
+        if not np.all(np.isfinite(log_density)):
+            raise InvalidDataError("X quá xa dữ liệu đã học, log mật độ vượt giới hạn của float64")
+        # Mẫu xa cho log mật độ cỡ -1e17, cộng thẳng thì mất log prior và các cột khác
+        log_density -= log_density.max(axis=0)
+        scores: Array = np.log(self.class_prior_) + log_density.sum(axis=2).T
         return scores
