@@ -8,7 +8,7 @@ import pytest
 
 from minisk.base import Estimator
 from minisk.cluster import KMeans
-from minisk.errors import NotFittedError
+from minisk.errors import InvalidDataError, NotFittedError
 from minisk.linear import LinearRegression
 from minisk.naive_bayes import GaussianNB
 from minisk.neighbors import KNeighborsClassifier
@@ -41,7 +41,7 @@ def test_parameter_contract(
     np.testing.assert_array_equal(model.predict(X), before)
 
     for rejected in ({"unknown": 0}, {key: bad_value}, {key: new_value, "unknown": 0}):
-        with pytest.raises(ValueError):
+        with pytest.raises(InvalidDataError):
             model.set_params(**rejected)
         assert model.get_params() == original
         np.testing.assert_array_equal(model.predict(X), before)
@@ -51,7 +51,7 @@ def test_parameter_contract(
     with pytest.raises(NotFittedError):
         model.predict(X)
 
-    X2 = np.column_stack((X[:, 0] + 1, [3.0, 1.0, 2.0, 4.0]))
+    X2 = np.column_stack((X[::-1, 0] + 1, [3.0, 1.0, 2.0, 4.0]))
     y2 = np.array([11.0, 11.0, 20.0, 20.0])
     assert model.fit(X2, y2) is model
     fresh = build().set_params(**{key: new_value}).fit(X2, y2)
@@ -63,7 +63,7 @@ def test_kmeans_accepts_X_alone_and_rejects_partial_update() -> None:
     model = KMeans(n_clusters=2, seed=42).fit(X)
     original = model.get_params()
     labels = model.predict(X).copy()
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidDataError):
         model.set_params(n_clusters=3, max_iter=0)
     assert model.get_params() == original
     np.testing.assert_array_equal(model.predict(X), labels)
