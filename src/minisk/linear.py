@@ -5,8 +5,9 @@ from typing import Self
 import numpy as np
 
 from minisk.base import Regressor
+from minisk.errors import InvalidDataError
 from minisk.types import Array
-from minisk.validation import check_is_fitted, check_X, check_X_y
+from minisk.validation import check_is_fitted, check_n_features, check_X, check_X_y
 
 
 class LinearRegression(Regressor):
@@ -29,7 +30,7 @@ class LinearRegression(Regressor):
     def _validate_param(self, key: str, value: object) -> None:
         """Chỉ cho phép fit_intercept nhận giá trị bool."""
         if key == "fit_intercept" and not isinstance(value, bool):
-            raise ValueError(f"fit_intercept phải là bool, nhận {type(value).__name__}")
+            raise InvalidDataError(f"fit_intercept phải là bool, nhận {type(value).__name__}")
 
     def fit(self, X: Array, y: Array) -> Self:
         """Học coef_ và intercept_ từ X, y rồi trả về self."""
@@ -49,9 +50,9 @@ class LinearRegression(Regressor):
 
     def predict(self, X: Array) -> Array:
         """Dự đoán một giá trị cho mỗi hàng của X."""
-        check_is_fitted(self._is_fitted) 
+        check_is_fitted(self._is_fitted)
         X = check_X(X)
-        if X.shape[1] != self.n_features_in_:
-            raise ValueError(f"X có {X.shape[1]} cột, mô hình đã học với {self.n_features_in_} cột")
+        check_n_features(X, self.n_features_in_)
+
         y_pred: Array = X @ self.coef_ + self.intercept_
         return y_pred

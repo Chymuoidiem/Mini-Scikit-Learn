@@ -33,7 +33,7 @@ class Estimator(ABC):
         """Cập nhật tham số và yêu cầu fit lại nếu cấu hình thay đổi."""
         for key in params:
             if key not in self._params:
-                raise ValueError(f"Có khóa lạ: {key}")
+                raise InvalidDataError(f"Có khóa lạ: {key}")
 
         for key, value in params.items():
             self._validate_param(key, value)
