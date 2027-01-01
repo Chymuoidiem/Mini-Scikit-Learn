@@ -77,6 +77,33 @@ def test_mse_returns_python_float() -> None:
     assert type(result) is float
 
 
+@pytest.mark.parametrize(
+    ("errors", "expected"),
+    [
+        ([1e154, 1e154], 1e308),  # Tổng bình phương 2e308 vượt float64, trung bình thì không
+        ([2e154, 0.0, 0.0, 0.0], 1e308),  # Riêng bình phương 4e308 đã vượt float64
+        ([1e-154, 1e-154], 1e-308),
+    ],
+)
+def test_mse_keeps_precision_at_extreme_scale(errors: list[float], expected: float) -> None:
+    y_true = np.array(errors)
+    y_pred = np.zeros(len(errors))
+    assert mean_squared_error(y_true, y_pred) == pytest.approx(expected, rel=1e-12, abs=0)
+    assert neg_mse(y_true, y_pred) == pytest.approx(-expected, rel=1e-12, abs=0)
+
+
+@pytest.mark.filterwarnings("ignore:overflow")
+@pytest.mark.parametrize("metric", [mean_squared_error, neg_mse])
+@pytest.mark.parametrize(
+    ("y_true", "y_pred"), [([1e200, 0.0], [0.0, 0.0]), ([1e308, 0.0], [-1e308, 0.0])]
+)
+def test_mse_rejects_result_beyond_float64(
+    metric: Metric, y_true: list[float], y_pred: list[float]
+) -> None:
+    with pytest.raises(InvalidDataError, match="vượt giới hạn"):
+        metric(np.array(y_true), np.array(y_pred))
+
+
 def test_neg_mse_matches_hand_calculation() -> None:
     # Bình phương sai số là 1 và 4, trung bình 2.5
     result = neg_mse(np.array([1.0, 3.0]), np.array([2.0, 1.0]))

@@ -44,6 +44,23 @@ def test_renaming_clusters_keeps_score(labels: list[float]) -> None:
     assert silhouette_score(X_LINE, np.array(labels)) == pytest.approx(47 / 63)
 
 
+@pytest.mark.parametrize("scale", [1e-200, 1e200, 1e307])
+def test_scaling_data_keeps_score(scale: float) -> None:
+    result = silhouette_score(X_LINE * scale, np.array([0.0, 0.0, 1.0, 1.0]))
+    assert result == pytest.approx(47 / 63)
+
+
+def test_opposite_ends_of_float64_range() -> None:
+    # Hiệu của hai đầu là 2e308, vượt float64 nếu không thu nhỏ trước
+    X = np.array([[-1e308], [-1e308], [1e308], [1e308]])
+    assert silhouette_score(X, np.array([0.0, 0.0, 1.0, 1.0])) == 1.0
+
+
+def test_large_constant_column_keeps_score() -> None:
+    X = np.column_stack((X_LINE, np.full(4, 1e200)))
+    assert silhouette_score(X, np.array([0.0, 0.0, 1.0, 1.0])) == pytest.approx(47 / 63)
+
+
 def test_row_order_does_not_change_score() -> None:
     order = [2, 0, 3, 1]
     labels = np.array([0.0, 0.0, 1.0, 1.0])
