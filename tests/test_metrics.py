@@ -1,9 +1,17 @@
-"""TV3 · C02. Kiểm tra MSE bằng 0, bằng 0,5 và đầu vào không tương thích."""
+"""TV3 · C02, C13. Kiểm tra MSE, accuracy, precision và recall macro bằng ca tính tay."""
+
+from collections.abc import Callable
 
 import numpy as np
 import pytest
 
-from minisk.metrics import mean_squared_error
+from minisk.errors import InvalidDataError
+from minisk.metrics import accuracy_score, mean_squared_error, precision_score, recall_score
+from minisk.types import Array
+
+type Metric = Callable[[Array, Array], float]
+
+CLASSIFICATION_METRICS = [accuracy_score, precision_score, recall_score]
 
 
 def test_mse_0() -> None:
@@ -59,4 +67,86 @@ def test_mse_rejects_non_real_dtype(bad: list[object]) -> None:
 
 def test_mse_returns_python_float() -> None:
     result = mean_squared_error(np.array([1.0, 2.0]), np.array([1.0, 3.0]))
-    assert isinstance(result, float)
+    # np.float64 kế thừa float nên isinstance không phát hiện được
+    assert type(result) is float
+
+
+def test_classification_metrics_match_hand_calculation() -> None:
+    # Precision từng lớp là 1, 1/2, 1. Recall từng lớp là 1/2, 1, 1/2
+    y_true = np.array([0.0, 0.0, 1.0, 1.0, 2.0, 2.0])
+    y_pred = np.array([0.0, 1.0, 1.0, 1.0, 1.0, 2.0])
+    assert accuracy_score(y_true, y_pred) == pytest.approx(4 / 6)
+    assert precision_score(y_true, y_pred) == pytest.approx(5 / 6)
+    assert recall_score(y_true, y_pred) == pytest.approx(2 / 3)
+
+
+def test_class_without_predictions_has_zero_precision() -> None:
+    # Lớp 8 không được đoán lần nào. Precision là 3/4 và 0/0, recall là 3/3 và 0/1
+    y_true = np.array([2.0, 2.0, 2.0, 8.0])
+    y_pred = np.array([2.0, 2.0, 2.0, 2.0])
+    assert accuracy_score(y_true, y_pred) == pytest.approx(3 / 4)
+    assert precision_score(y_true, y_pred) == pytest.approx(3 / 8)
+    assert recall_score(y_true, y_pred) == pytest.approx(1 / 2)
+
+
+def test_class_only_in_predictions_still_counts() -> None:
+    # Lớp 5 không có mẫu thật. Precision là 1/1, 0/1, 0/1, recall là 1/2, 0/0, 0/1
+    y_true = np.array([2.0, 2.0, 8.0])
+    y_pred = np.array([2.0, 8.0, 5.0])
+    assert accuracy_score(y_true, y_pred) == pytest.approx(1 / 3)
+    assert precision_score(y_true, y_pred) == pytest.approx(1 / 3)
+    assert recall_score(y_true, y_pred) == pytest.approx(1 / 6)
+
+
+@pytest.mark.parametrize("metric", CLASSIFICATION_METRICS)
+def test_classification_metrics_reach_both_ends(metric: Metric) -> None:
+    y_true = np.array([2.0, 8.0, 8.0])
+    assert metric(y_true, y_true) == 1.0
+    assert metric(y_true, np.array([8.0, 2.0, 2.0])) == 0.0
+
+
+@pytest.mark.parametrize("metric", CLASSIFICATION_METRICS)
+def test_classification_metrics_return_python_float(metric: Metric) -> None:
+    assert type(metric(np.array([2.0, 8.0]), np.array([2.0, 2.0]))) is float
+
+
+@pytest.mark.parametrize("metric", CLASSIFICATION_METRICS)
+@pytest.mark.parametrize(
+    ("y_true", "y_pred", "message"),
+    [
+        ([], [], "rỗng"),
+        ([[2.0], [8.0]], [[2.0], [8.0]], "1D"),
+        ([2.0, 8.0], [[2.0], [8.0]], "shape"),
+        ([2.0, 8.0, 8.0], [2.0, 8.0], "shape"),
+        ([2.0, np.nan], [2.0, 8.0], "hữu hạn"),
+        ([2.0, 8.0], [2.0, np.nan], "hữu hạn"),
+        ([2.0, 8.0], [2.0, np.inf], "hữu hạn"),
+        ([2.0, 8.0], [2.0, -np.inf], "hữu hạn"),
+        (["2", "8"], [2.0, 8.0], "số thực"),
+        ([True, False], [2.0, 8.0], "số thực"),
+        ([2.0, 8.0], [2 + 1j, 8.0], "số thực"),
+    ],
+)
+def test_classification_metrics_reject_invalid_input(
+    metric: Metric, y_true: list[object], y_pred: list[object], message: str
+) -> None:
+    with pytest.raises(InvalidDataError, match=message):
+        metric(np.array(y_true), np.array(y_pred))
+
+
+@pytest.mark.parametrize("metric", [*CLASSIFICATION_METRICS, mean_squared_error])
+@pytest.mark.parametrize(
+    ("y_true", "y_pred"),
+    [([True, 2.0], [False, 8]), ([True, 2.0], [1.0, 8.0]), ([1.0, 8.0], [False, 8])],
+)
+def test_metrics_reject_bool_mixed_in_list(
+    metric: Callable[[object, object], float], y_true: list[object], y_pred: list[object]
+) -> None:
+    # Truyền thẳng list vì np.array sẽ đổi True thành 1.0 trước khi hàm kịp kiểm tra
+    with pytest.raises(InvalidDataError, match="bool"):
+        metric(y_true, y_pred)
+
+
+def test_mse_raises_library_error() -> None:
+    with pytest.raises(InvalidDataError, match="shape"):
+        mean_squared_error(np.array([1.0, 2.0]), np.array([1.0]))
