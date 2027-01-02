@@ -47,7 +47,7 @@ def test_kfold_ten_samples_three_folds_unshuffled_hand_check() -> None:
 @pytest.mark.parametrize("shuffle", [False, True])
 @pytest.mark.parametrize(
     ("n_samples", "n_splits"),
-    [(10, 3), (10, 5), (10, 10), (120, 5)],
+    [(10, 3), (11, 3), (10, 5), (10, 10), (120, 5)],
 )
 def test_kfold_each_id_validated_once_and_disjoint(
     shuffle: bool, n_samples: int, n_splits: int
@@ -55,6 +55,8 @@ def test_kfold_each_id_validated_once_and_disjoint(
     cv = KFold(n_splits=n_splits, shuffle=shuffle, seed=42)
     folds = list(cv.split(n_samples))
     assert len(folds) == n_splits
+    val_sizes = [len(val_idx) for _, val_idx in folds]
+    assert max(val_sizes) - min(val_sizes) <= 1
 
     seen_val: list[int] = []
     expected = np.arange(n_samples, dtype=np.intp)
